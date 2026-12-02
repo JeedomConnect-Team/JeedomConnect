@@ -278,6 +278,10 @@ class apiHelper {
           return self::frigateSetRetain($param['widgetId'] ?? null, $param['eventId'] ?? null, $param['retain'] ?? null);
           break;
 
+        case 'FRIGATE_MANUAL_RECORD':
+          return self::frigateManualRecord($param['widgetId'] ?? null, $param['action'] ?? null);
+          break;
+
         case 'GET_HARDWARE_KEY':
           // Identifiant d'installation Jeedom, déjà utilisé côté essai
           // gratuit managé (voir Go2rtc::mintManagedTurnCredentials) - même
@@ -997,6 +1001,9 @@ class apiHelper {
       'scInfo' => self::getScenarioData($config, false, false),
       'objInfo' => self::getObjectData($config, false),
       'geofenceInfo' => self::getGeofencesData($eqLogic, false),
+      // Enregistrements Frigate à la demande en cours {<widgetId>: {startTime}},
+      // ensuite tenus à jour par les événements FRIGATE_RECORD.
+      'frigateRecords' => (object)FrigateClient::getManualRecords(),
       'links' => JeedomConnectUtils::getLinks(),
       'timezone' => date_default_timezone_get(),
       // check timelineclass for old jeedom core
@@ -1729,6 +1736,31 @@ class apiHelper {
       return array('success' => true, 'retain' => (bool)$retain);
     } catch (Exception $e) {
       return self::raiseException($e->getMessage(), 'FRIGATE_SET_RETAIN');
+    }
+  }
+
+  /**
+   * Enregistrement à la demande d'un widget frigate (événement manuel
+   * Frigate, voir FrigateClient::startManualRecording) - action 'start' ou
+   * 'stop'. Renvoie l'état résultant {widgetId, recording, startTime}, aussi
+   * diffusé à toutes les apps (événement FRIGATE_RECORD de GET_EVENTS).
+   */
+  private static function frigateManualRecord($widgetId, $action) {
+    if (empty($widgetId) || !in_array($action, array('start', 'stop'), true)) {
+      return self::raiseException('Paramètres manquants', 'FRIGATE_MANUAL_RECORD');
+    }
+    try {
+      if ($action == 'start') {
+        $state = FrigateClient::startManualRecording($widgetId);
+      } else {
+        $state = FrigateClient::stopManualRecording($widgetId);
+      }
+      return array(
+        'type' => 'SET_FRIGATE_MANUAL_RECORD',
+        'payload' => $state,
+      );
+    } catch (Exception $e) {
+      return self::raiseException($e->getMessage(), 'FRIGATE_MANUAL_RECORD');
     }
   }
 
@@ -2483,6 +2515,17 @@ class apiHelper {
     } else {
       // JCLog::debug('*****  too many items, refresh all (' . $eventCount . ')');
       $data = self::getEventsGlobalRefresh($events, $config, $eqLogic->getConfiguration('scAll', 0) == 1, $lastHistoricReadTimestamp);
+    }
+
+    // Enregistrements Frigate à la demande démarrés / arrêtés (par n'importe
+    // quel appareil) : relayés tels quels, l'app ignore les widgets qu'elle
+    // n'affiche pas.
+    $frigateRecords = FrigateClient::extractManualRecordEvents($events['result']);
+    if (count($frigateRecords) > 0) {
+      $data[] = array(
+        'type' => 'FRIGATE_RECORD',
+        'payload' => $frigateRecords
+      );
     }
 
     return $data;

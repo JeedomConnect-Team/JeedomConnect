@@ -130,12 +130,13 @@ class FrigateClient {
 	 * @param array $conf configuration du widget frigate (frigateUrl,
 	 *                      authEnabled, username, password...)
 	 * @param string $path chemin d'API Frigate, ex. "/api/events?..."
-	 * @param string $method verbe HTTP (GET par défaut - deleteEvent() est le
-	 *                         seul appelant à passer autre chose, DELETE)
+	 * @param string $method verbe HTTP (GET par défaut)
+	 * @param array|null $jsonBody corps JSON (création / fin d'un
+	 *                         enregistrement manuel), null = sans corps
 	 * @return string le corps de la réponse
 	 * @throws Exception sur échec réseau ou HTTP non-2xx
 	 */
-	private static function request($widgetId, $conf, $path, $forceRelogin = false, $method = 'GET') {
+	private static function request($widgetId, $conf, $path, $forceRelogin = false, $method = 'GET', $jsonBody = null) {
 		$ch = curl_init();
 		curl_setopt($ch, CURLOPT_URL, rtrim($conf['frigateUrl'], '/') . $path);
 		curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
@@ -145,12 +146,21 @@ class FrigateClient {
 			curl_setopt($ch, CURLOPT_CUSTOMREQUEST, $method);
 		}
 
+		$headers = array();
+		if ($jsonBody !== null) {
+			$headers[] = 'Content-Type: application/json';
+			// (object) : un tableau vide doit partir en {} (objet JSON), pas [].
+			curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode((object)$jsonBody));
+		}
 		if (!empty($conf['authEnabled'])) {
 			if ($forceRelogin) {
 				config::remove('frigateToken::' . $widgetId, 'JeedomConnect');
 			}
 			$token = self::getToken($widgetId, $conf);
-			curl_setopt($ch, CURLOPT_HTTPHEADER, array('Authorization: Bearer ' . $token));
+			$headers[] = 'Authorization: Bearer ' . $token;
+		}
+		if (!empty($headers)) {
+			curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
 		}
 
 		$body = curl_exec($ch);
@@ -162,10 +172,13 @@ class FrigateClient {
 			throw new Exception('Frigate injoignable : ' . $error);
 		}
 		if ($httpCode == 401 && !empty($conf['authEnabled']) && !$forceRelogin) {
-			return self::request($widgetId, $conf, $path, true, $method);
+			return self::request($widgetId, $conf, $path, true, $method, $jsonBody);
+		}
+		if ($httpCode == 403) {
+			throw new Exception(__("Frigate : accès refusé, cette action nécessite un utilisateur Frigate de rôle admin", __FILE__));
 		}
 		if ($httpCode < 200 || $httpCode >= 300) {
-			throw new Exception('Frigate : erreur ' . $httpCode . ' sur ' . $path);
+			throw new Exception('Frigate : erreur ' . $httpCode . ' sur ' . $path, $httpCode);
 		}
 		return $body;
 	}
@@ -294,6 +307,169 @@ class FrigateClient {
 			throw new Exception(__("Événement introuvable pour cette caméra", __FILE__));
 		}
 		self::request($widgetId, $conf, '/api/events/' . rawurlencode($eventId) . '/retain', false, $retain ? 'POST' : 'DELETE');
+	}
+
+	/*     * ********************** ENREGISTREMENT MANUEL (à la demande) ********** */
+
+	// Événement manuel Frigate (API "create event", source "api") : label
+	// libre, non vérifié par Frigate ; absent des labels d'alertes /
+	// détections, il devient une alerte (get_manual_event_severity). Le
+	// sub_label sert seulement à l'identifier dans l'interface de Frigate.
+	const MANUAL_RECORD_LABEL = 'manual';
+	const MANUAL_RECORD_SUB_LABEL = 'Jeedom Connect';
+
+	// État tenu par le plugin, jamais relu sur Frigate : config
+	// frigateManualRecords = {<widgetId>: {eventId, startTime}}, et un
+	// événement Jeedom à chaque changement, relayé à toutes les apps par
+	// GET_EVENTS (apiHelper::getEventsFull, type FRIGATE_RECORD). L'état
+	// complet part aussi dans WELCOME (apiHelper::getManualRecordsPayload).
+	const MANUAL_RECORDS_KEY = 'frigateManualRecords';
+	const MANUAL_RECORD_EVENT = 'jeedomConnect::frigateRecord';
+
+	private static function getFrigateConf($widgetId) {
+		$conf = JeedomConnectWidget::getConfiguration($widgetId, '', null);
+		if (empty($conf) || ($conf['type'] ?? '') != 'frigate') {
+			throw new Exception(__("Widget Frigate introuvable", __FILE__));
+		}
+		if (empty($conf['frigateCameraName'])) {
+			throw new Exception(__("Caméra Frigate non configurée sur ce widget", __FILE__));
+		}
+		return $conf;
+	}
+
+	/**
+	 * @return array {<widgetId>: {eventId, startTime}}
+	 */
+	private static function getManualRecordsRaw() {
+		$records = config::byKey(self::MANUAL_RECORDS_KEY, 'JeedomConnect', array());
+		if (is_string($records)) {
+			$records = json_decode($records, true);
+		}
+		return is_array($records) ? $records : array();
+	}
+
+	/**
+	 * Enregistrements en cours, pour les apps (sans l'id d'événement Frigate).
+	 *
+	 * @return array {<widgetId>: {startTime}}
+	 */
+	public static function getManualRecords() {
+		$result = array();
+		foreach (self::getManualRecordsRaw() as $widgetId => $record) {
+			$result[(string)$widgetId] = array('startTime' => $record['startTime'] ?? null);
+		}
+		return $result;
+	}
+
+	/**
+	 * @param array|null $record {eventId, startTime}, null = terminé
+	 */
+	private static function setManualRecord($widgetId, $record) {
+		$records = self::getManualRecordsRaw();
+		if ($record === null) {
+			unset($records[(string)$widgetId]);
+		} else {
+			$records[(string)$widgetId] = $record;
+		}
+		config::save(self::MANUAL_RECORDS_KEY, json_encode((object)$records), 'JeedomConnect');
+		event::add(self::MANUAL_RECORD_EVENT, self::manualRecordState($widgetId, $record));
+	}
+
+	private static function manualRecordState($widgetId, $record) {
+		return array(
+			'widgetId' => (string)$widgetId,
+			'recording' => $record !== null,
+			'startTime' => $record['startTime'] ?? null,
+		);
+	}
+
+	/**
+	 * POST /api/events/<caméra>/<label>/create, duration null : l'événement
+	 * reste ouvert jusqu'à PUT /api/events/<id>/end (avec une durée, Frigate
+	 * fixe tout de suite la fin de l'élément de revue et refuse ensuite de
+	 * l'écourter). Rôle admin requis par Frigate (auth activée). Les images
+	 * conservées suivent la rétention des alertes de la caméra
+	 * (record.alerts.retain).
+	 *
+	 * @throws Exception
+	 */
+	public static function startManualRecording($widgetId) {
+		$conf = self::getFrigateConf($widgetId);
+		$current = self::getManualRecordsRaw()[(string)$widgetId] ?? null;
+		if ($current !== null) {
+			// Déjà en cours (lancé depuis un autre appareil) : on renvoie
+			// l'état, sans second événement Frigate.
+			return self::manualRecordState($widgetId, $current);
+		}
+
+		// Enregistrement désactivé : Frigate crée quand même l'événement
+		// (has_clip false) sans rien enregistrer ni créer d'alerte - erreur
+		// explicite plutôt qu'un faux "enregistrement en cours".
+		$config = json_decode(self::request($widgetId, $conf, '/api/config'), true);
+		$camera = $config['cameras'][$conf['frigateCameraName']] ?? null;
+		if (is_array($camera) && isset($camera['record']['enabled']) && !$camera['record']['enabled']) {
+			throw new Exception(__("L'enregistrement n'est pas activé pour cette caméra dans Frigate", __FILE__));
+		}
+
+		$path = '/api/events/' . rawurlencode($conf['frigateCameraName']) . '/' . self::MANUAL_RECORD_LABEL . '/create';
+		$result = json_decode(self::request($widgetId, $conf, $path, false, 'POST', array(
+			'sub_label' => self::MANUAL_RECORD_SUB_LABEL,
+			'duration' => null,
+			'include_recording' => true,
+		)), true);
+		if (!is_array($result) || empty($result['success']) || empty($result['event_id'])) {
+			throw new Exception('Frigate : ' . ($result['message'] ?? __("échec de la création de l'enregistrement", __FILE__)));
+		}
+		JCLog::info('Frigate - enregistrement manuel démarré, caméra ' . $conf['frigateCameraName'] . ', event ' . $result['event_id']);
+		$record = array('eventId' => $result['event_id'], 'startTime' => time());
+		self::setManualRecord($widgetId, $record);
+		return self::manualRecordState($widgetId, $record);
+	}
+
+	/**
+	 * PUT /api/events/<id>/end sur l'événement mémorisé au démarrage. Un 404
+	 * (événement supprimé dans Frigate entre-temps) termine quand même l'état
+	 * local ; toute autre erreur le garde, pour pouvoir réessayer.
+	 *
+	 * @throws Exception
+	 */
+	public static function stopManualRecording($widgetId) {
+		$current = self::getManualRecordsRaw()[(string)$widgetId] ?? null;
+		if ($current === null) {
+			return self::manualRecordState($widgetId, null);
+		}
+		$conf = JeedomConnectWidget::getConfiguration($widgetId, '', null);
+		if (!empty($conf) && ($conf['type'] ?? '') == 'frigate' && !empty($current['eventId'])) {
+			try {
+				self::request($widgetId, $conf, '/api/events/' . rawurlencode($current['eventId']) . '/end', false, 'PUT', array());
+				JCLog::info('Frigate - enregistrement manuel arrêté, caméra ' . ($conf['frigateCameraName'] ?? '?') . ', event ' . $current['eventId']);
+			} catch (Exception $e) {
+				if ($e->getCode() != 404) {
+					throw $e;
+				}
+				JCLog::warning('Frigate - enregistrement manuel ' . $current['eventId'] . ' introuvable dans Frigate, état local terminé');
+			}
+		}
+		// Widget supprimé ou plus de type frigate : rien à terminer côté
+		// Frigate retrouvable, on nettoie l'état local.
+		self::setManualRecord($widgetId, null);
+		return self::manualRecordState($widgetId, null);
+	}
+
+	/**
+	 * Événements FRIGATE_RECORD à relayer aux apps, extraits des événements
+	 * Jeedom (event::changes) - voir apiHelper::getEventsFull.
+	 *
+	 * @return array [{widgetId, recording, startTime}]
+	 */
+	public static function extractManualRecordEvents($events) {
+		$result = array();
+		foreach ($events as $event) {
+			if (($event['name'] ?? '') == self::MANUAL_RECORD_EVENT && is_array($event['option'] ?? null)) {
+				$result[] = $event['option'];
+			}
+		}
+		return $result;
 	}
 
 	/**
