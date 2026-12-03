@@ -1609,6 +1609,12 @@ class apiHelper {
     }
 
     try {
+      // Identifiants TURN de go2rtc expirés : renouvelés (redémarrage de
+      // go2rtc) avant d'ouvrir le flux - voir Go2rtc::ensureIceServersFresh.
+      Go2rtc::ensureIceServersFresh();
+      // Flux perdu par go2rtc = "stream not found" : redéclaré au besoin
+      // (voir Go2rtc::ensureStreamRegistered).
+      Go2rtc::ensureStreamRegistered($widgetId, $conf);
       return array('sessionId' => Go2rtc::openSession($widgetId, $message));
     } catch (Exception $e) {
       return self::raiseException($e->getMessage(), 'CAMERA_STREAM_OPEN');

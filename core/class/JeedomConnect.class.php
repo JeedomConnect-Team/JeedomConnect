@@ -183,6 +183,15 @@ class JeedomConnect extends eqLogic {
 
 	/*     * ***********************Methode static*************************** */
 
+	public static function cronDaily() {
+		// Identifiants TURN propres à go2rtc (25 h) : renouvelés chaque nuit.
+		try {
+			Go2rtc::dailyRefresh();
+		} catch (Exception $e) {
+			JCLog::warning('cronDaily go2rtc : ' . $e->getMessage());
+		}
+	}
+
 	/*     * ********************** DAEMON MANAGEMENT *************************** */
 
 	public static function deamon_info() {

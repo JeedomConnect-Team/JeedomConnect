@@ -78,7 +78,14 @@ function JC_loadManagedTurnStatus() {
         cache: false,
         dataType: 'json',
         success: function (data) {
-            if (data.state != 'ok' || !data.result) {
+            if (data.state != 'ok') {
+                // Service injoignable (DNS, réseau...) : l'état est inconnu,
+                // ce n'est PAS "pas d'abonnement" - un abonné voyait sinon le
+                // bouton d'essai gratuit à la place de son abonnement.
+                JC_showManagedTurnStatusError(data.result);
+                return;
+            }
+            if (!data.result) {
                 $trialRow.show();
                 $row.hide();
                 return;
@@ -124,6 +131,20 @@ function JC_loadManagedTurnStatus() {
                     usageTxt = s.sessionsUsed + '/' + s.sessionsMax + ' sessions utilisées ce mois (~10 Go), ' + remaining + ' restantes';
                 }
                 var statusTxt = 'Abonnement actif';
+                if (['active', 'grace_period', 'billing_retry'].indexOf(s.status) === -1) {
+                    // expired / revoked / unknown : le mint le refuse aussi
+                    // (subscription_inactive), on ne l'affiche pas comme actif.
+                    var endTxt = '';
+                    if (s.expiresAt && !isNaN(new Date(s.expiresAt).getTime())) {
+                        endTxt = ' (fin le ' + new Date(s.expiresAt).toLocaleDateString('fr-FR') + ')';
+                    }
+                    $box.removeClass('alert-info alert-warning').addClass('alert-warning').html(
+                        '<i class="fas fa-exclamation-triangle"></i> '
+                        + (s.status === 'revoked' ? 'Abonnement révoqué (remboursé ou annulé par le store)' : 'Abonnement expiré')
+                        + endTxt + ' - abonnez-vous à nouveau depuis l\'application (Préférences &gt; Caméras hors LAN).');
+                    $row.show();
+                    return;
+                }
                 if (s.status !== 'active') {
                     // grace_period/billing_retry : probleme de paiement en
                     // cours, encore dans la fenetre de tolerance Apple/Google
@@ -155,10 +176,19 @@ function JC_loadManagedTurnStatus() {
             $box.removeClass('alert-info alert-warning').addClass(alertClass).html(html);
             $row.show();
         },
-        error: function () {
-            $row.hide();
+        error: function (request, status, error) {
+            JC_showManagedTurnStatusError(error || status);
         }
     });
+}
+
+function JC_showManagedTurnStatusError(message) {
+    $('#startManagedTrialRow').hide();
+    $('#managedTurnStatusBox').removeClass('alert-info alert-warning').addClass('alert-warning')
+        .html('<i class="fas fa-exclamation-triangle"></i> Impossible d\'interroger le service d\'abonnement, état inconnu'
+            + (message ? ' : ' + $('<div>').text(message).html() : '') + '.'
+            + ' <a class="btn btn-xs btn-default" onclick="JC_loadManagedTurnStatus()"><i class="fas fa-sync"></i> Réessayer</a>');
+    $('#managedTurnStatusRow').show();
 }
 if ($('#turnModeSelect').length) JC_loadManagedTurnStatus();
 

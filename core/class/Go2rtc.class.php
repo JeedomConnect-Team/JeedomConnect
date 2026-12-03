@@ -45,10 +45,12 @@ class Go2rtc {
 	// une mise à jour est nécessaire un jour.
 	const GO2RTC_TAG = 'v1.9.14';
 
-	// POC : durée de vie (secondes) du credential TURN Cloudflare miné pour
-	// go2rtc lui-même (config statique, pas de rafraîchissement à chaud -
-	// voir writeConfig()). 24h.
-	const GO2RTC_ICE_SERVERS_TTL = 86400;
+	// Durée de vie (secondes) du credential TURN miné pour go2rtc lui-même
+	// (lu à son démarrage seulement, renouvelé chaque nuit - voir
+	// ensureIceServersFresh). 25 h : un renouvellement quotidien garde une
+	// marge ; plafond du service managé (MAX_TTL du Worker jc-turn), sous les
+	// 48 h maximum de Cloudflare.
+	const GO2RTC_ICE_SERVERS_TTL = 90000;
 
 	public static $_bin_dir = __DIR__ . '/../../resources/go2rtc/';
 
@@ -292,19 +294,46 @@ class Go2rtc {
 	 * Appel GET générique vers le service de mint managé - factorisé, utilisé
 	 * par les trois chemins (statut, abonnement store, essai gratuit).
 	 *
+	 * Le délai de connexion inclut la résolution DNS : avec un serveur DNS
+	 * mort en tête de /etc/resolv.conf, la glibc attend 5 s avant de passer
+	 * au suivant, et l'ancien délai de 5 s échouait alors par intermittence
+	 * ("Resolving timed out after 5000 milliseconds" - cas réel d'un abonné,
+	 * 2026-12 : abonnement actif mais caméras hors LAN KO). D'où 10 s, puis
+	 * en cas d'échec de résolution un nouvel essai en IPv4 seul (pas de
+	 * requête AAAA, que certaines box laissent sans réponse).
+	 *
 	 * @return array [decoded (array|null), httpCode (int), curlError (string), rawBody (string)]
 	 */
 	private static function curlManagedTurn($url) {
+		$result = self::curlManagedTurnOnce($url, false);
+		if ($result[4]) {
+			log::add('JeedomConnect', 'warning', 'Service TURN managé : résolution DNS échouée (' . $result[2] . '), nouvel essai en IPv4 - vérifiez les serveurs DNS de Jeedom (/etc/resolv.conf)');
+			$result = self::curlManagedTurnOnce($url, true);
+		}
+		return array_slice($result, 0, 4);
+	}
+
+	/**
+	 * @return array [decoded, httpCode, curlError, rawBody, dnsFailure (bool)]
+	 */
+	private static function curlManagedTurnOnce($url, $ipv4Only) {
 		$ch = curl_init();
 		curl_setopt($ch, CURLOPT_URL, $url);
 		curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-		curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
-		curl_setopt($ch, CURLOPT_TIMEOUT, 10);
+		curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, $ipv4Only ? 5 : 10);
+		curl_setopt($ch, CURLOPT_TIMEOUT, $ipv4Only ? 8 : 15);
+		if ($ipv4Only) {
+			curl_setopt($ch, CURLOPT_IPRESOLVE, CURL_IPRESOLVE_V4);
+		}
 		$body = curl_exec($ch);
 		$error = curl_error($ch);
+		$errno = curl_errno($ch);
 		$httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
 		curl_close($ch);
-		return array(json_decode($body, true), $httpCode, $error, $body);
+		// CURLE_COULDNT_RESOLVE_HOST (6), ou CURLE_OPERATION_TIMEDOUT (28)
+		// pendant la résolution ("Resolving timed out after ...").
+		$dnsFailure = $errno == 6 || ($errno == 28 && stripos($error, 'resolv') !== false);
+		return array(json_decode($body, true), $httpCode, $error, $body, $dnsFailure);
 	}
 
 	/**
@@ -621,32 +650,12 @@ class Go2rtc {
 		$webrtcYaml = "webrtc:\n"
 			. "  candidates:\n"
 			. "    - stun:8555\n";
-		try {
-			$turnMode = config::byKey('turnMode', 'JeedomConnect', 'cloudflare');
-			// mintClientTurnCredentials()/mintTurnCredentials() renvoie une
-			// LISTE de descripteurs (vérifié en conditions réelles : un STUN
-			// sans username/credential, un TURN avec) - UNE SEULE clé
-			// "ice_servers:", avec un item de liste par descripteur. La
-			// répéter à chaque itération produirait un YAML invalide (clé de
-			// mapping dupliquée sous webrtc:), silencieusement écrasée/mal
-			// interprétée par le parseur de go2rtc.
-			$iceServers = self::mintClientTurnCredentials($turnMode, self::GO2RTC_ICE_SERVERS_TTL);
-			$webrtcYaml .= "  ice_servers:\n";
-			foreach ($iceServers as $iceServer) {
-				$urls = array_map(function ($u) {
-					return self::yamlSingleQuote($u);
-				}, (array) ($iceServer['urls'] ?? array()));
-				$webrtcYaml .= "    - urls: [ " . implode(', ', $urls) . " ]\n";
-				// username/credential absents pour l'entrée STUN (pas
-				// d'authentification requise) - ne les écrire que s'ils
-				// existent réellement.
-				if (!empty($iceServer['username'])) {
-					$webrtcYaml .= "      username: " . self::yamlSingleQuote($iceServer['username']) . "\n"
-						. "      credential: " . self::yamlSingleQuote($iceServer['credential'] ?? '') . "\n";
-				}
-			}
-		} catch (Exception $e) {
-			JCLog::warning('go2rtc: échec du mint TURN pour sa propre config - ' . $e->getMessage());
+		$ice = self::mintIceServersYaml();
+		if ($ice !== null) {
+			$webrtcYaml .= $ice['yaml'];
+			self::saveIceExpiresAt($ice['expiresAt']);
+		} else {
+			config::remove('go2rtcIceExpiresAt', 'JeedomConnect'); // inconnue : renouvelée à la prochaine occasion
 		}
 
 		$yaml = "api:\n"
@@ -659,6 +668,253 @@ class Go2rtc {
 			. $webrtcYaml
 			. "streams:\n";
 		file_put_contents(self::getConfigPath(), $yaml);
+	}
+
+	/*     * ********************** TURN PROPRE À GO2RTC (ice_servers) ********* */
+	// Les identifiants TURN de go2rtc (sa moitié du relais, voir writeConfig)
+	// ne sont lus qu'à son démarrage et expirent (48 h max chez Cloudflare,
+	// 25 h côté service managé - et Cloudflare coupe une allocation dont
+	// l'identifiant a expiré). Ils n'étaient écrits qu'à la création du
+	// fichier, donc périmés au bout d'un jour. Renouvelés désormais à chaque
+	// démarrage (start), chaque nuit (dailyRefresh, via cronDaily) et à
+	// l'ouverture d'une caméra hors LAN s'ils ont expiré
+	// (ensureIceServersFresh). Fin de validité mémorisée dans
+	// go2rtcIceExpiresAt : '' = inconnue (fichier antérieur à ce code), 0 =
+	// pas d'identifiant à durée limitée (STUN seul).
+
+	/**
+	 * @return array|null ['yaml' => bloc "  ice_servers:" (enfants de
+	 *                     webrtc:), 'expiresAt' => int], null si le mint a
+	 *                     échoué
+	 */
+	private static function mintIceServersYaml() {
+		try {
+			$turnMode = config::byKey('turnMode', 'JeedomConnect', 'cloudflare');
+			// mintClientTurnCredentials()/mintTurnCredentials() renvoie une
+			// LISTE de descripteurs (vérifié en conditions réelles : un STUN
+			// sans username/credential, un TURN avec) - UNE SEULE clé
+			// "ice_servers:", avec un item de liste par descripteur. La
+			// répéter à chaque itération produirait un YAML invalide (clé de
+			// mapping dupliquée sous webrtc:), silencieusement écrasée/mal
+			// interprétée par le parseur de go2rtc.
+			$iceServers = self::mintClientTurnCredentials($turnMode, self::GO2RTC_ICE_SERVERS_TTL);
+		} catch (Exception $e) {
+			JCLog::warning('go2rtc: échec du mint TURN pour sa propre config - ' . $e->getMessage());
+			return null;
+		}
+		$yaml = "  ice_servers:\n";
+		$hasCredential = false;
+		foreach ((array) $iceServers as $iceServer) {
+			$urls = array_map(function ($u) {
+				return self::yamlSingleQuote($u);
+			}, (array) ($iceServer['urls'] ?? array()));
+			$yaml .= "    - urls: [ " . implode(', ', $urls) . " ]\n";
+			// username/credential absents pour l'entrée STUN (pas
+			// d'authentification requise) - ne les écrire que s'ils
+			// existent réellement.
+			if (!empty($iceServer['username'])) {
+				$hasCredential = true;
+				$yaml .= "      username: " . self::yamlSingleQuote($iceServer['username']) . "\n"
+					. "      credential: " . self::yamlSingleQuote($iceServer['credential'] ?? '') . "\n";
+			}
+		}
+		return array('yaml' => $yaml, 'expiresAt' => $hasCredential ? time() + self::GO2RTC_ICE_SERVERS_TTL : 0);
+	}
+
+	private static function saveIceExpiresAt($expiresAt) {
+		config::save('go2rtcIceExpiresAt', intval($expiresAt), 'JeedomConnect');
+	}
+
+	/**
+	 * Remplace (ou ajoute) webrtc.ice_servers dans go2rtc.yaml avec des
+	 * identifiants neufs, sans toucher au reste (streams persistés par
+	 * go2rtc). go2rtc doit être (re)démarré pour les prendre en compte.
+	 *
+	 * @return bool true si le fichier a été mis à jour
+	 */
+	private static function rewriteIceServers() {
+		$path = self::getConfigPath();
+		$content = @file_get_contents($path);
+		if ($content === false) {
+			return false;
+		}
+		$ice = self::mintIceServersYaml();
+		if ($ice === null) {
+			return false;
+		}
+		if (@file_put_contents($path, self::replaceIceServersBlock($content, $ice['yaml'])) === false) {
+			JCLog::warning('go2rtc: impossible d\'écrire ' . $path . ' (identifiants TURN non renouvelés)');
+			return false;
+		}
+		self::saveIceExpiresAt($ice['expiresAt']);
+		JCLog::info('go2rtc: identifiants TURN renouvelés');
+		return true;
+	}
+
+	/**
+	 * Remplace la clé ice_servers (et tout ce qui est plus indenté qu'elle)
+	 * de la section webrtc: par $block, écrit avec une indentation de 2
+	 * espaces et réindenté au besoin. Section webrtc: absente = créée avant
+	 * streams:. Même traitement ligne à ligne que setYamlSectionKey (go2rtc
+	 * ne réécrit que la section streams:, notre mise en forme de webrtc:
+	 * reste telle quelle).
+	 */
+	private static function replaceIceServersBlock($content, $block) {
+		$lines = explode("\n", $content);
+		$blockLines = explode("\n", rtrim($block, "\n"));
+		$sectionIdx = null;
+		foreach ($lines as $i => $line) {
+			if (preg_match('/^webrtc:\s*$/', rtrim($line, "\r"))) {
+				$sectionIdx = $i;
+				break;
+			}
+		}
+		if ($sectionIdx === null) {
+			$at = count($lines);
+			foreach ($lines as $i => $line) {
+				if (preg_match('/^streams:/', $line)) {
+					$at = $i;
+					break;
+				}
+			}
+			array_splice($lines, $at, 0, array_merge(array('webrtc:'), $blockLines));
+			return implode("\n", $lines);
+		}
+
+		// Fin de section et indentation de ses enfants directs.
+		$indent = null;
+		$end = count($lines);
+		for ($i = $sectionIdx + 1; $i < count($lines); $i++) {
+			$line = rtrim($lines[$i], "\r");
+			if (trim($line) === '') {
+				continue;
+			}
+			if (!preg_match('/^([ \t]+)/', $line, $m)) {
+				$end = $i;
+				break;
+			}
+			if ($indent === null) {
+				$indent = $m[1];
+			}
+		}
+		if ($indent === null) {
+			$indent = '  ';
+		}
+		$extra = strlen($indent) > 2 ? str_repeat(' ', strlen($indent) - 2) : '';
+		$blockLines = array_map(function ($l) use ($extra) {
+			return $extra . $l;
+		}, $blockLines);
+
+		// Retire l'ancienne clé ice_servers et ses lignes plus indentées
+		// (liste comprise, y compris une liste "compacte" au même niveau).
+		$insertAt = $end;
+		for ($i = $sectionIdx + 1; $i < $end; $i++) {
+			if (!preg_match('/^' . preg_quote($indent, '/') . 'ice_servers:/', rtrim($lines[$i], "\r"))) {
+				continue;
+			}
+			$keyLen = strlen($indent);
+			$j = $i + 1;
+			while ($j < $end) {
+				$line = rtrim($lines[$j], "\r");
+				if (trim($line) === '') {
+					$j++;
+					continue;
+				}
+				preg_match('/^([ \t]*)/', $line, $m);
+				$len = strlen($m[1]);
+				if ($len > $keyLen || ($len == $keyLen && preg_match('/^[ \t]*- /', $line))) {
+					$j++;
+					continue;
+				}
+				break;
+			}
+			array_splice($lines, $i, $j - $i);
+			$end -= ($j - $i);
+			$insertAt = $i;
+			break;
+		}
+		// Pas de ligne vide en fin de section avant l'insertion.
+		while ($insertAt > $sectionIdx + 1 && trim($lines[$insertAt - 1]) === '') {
+			$insertAt--;
+		}
+		array_splice($lines, $insertAt, 0, $blockLines);
+		return implode("\n", $lines);
+	}
+
+	/**
+	 * @return bool true si au moins un flux a un spectateur (LAN direct ou
+	 *               pont hors LAN), null-safe si l'API ne répond pas (false)
+	 */
+	private static function hasActiveConsumers() {
+		$streams = self::fetchStreams();
+		if (!is_array($streams)) {
+			return false;
+		}
+		foreach ($streams as $stream) {
+			if (!empty($stream['consumers'])) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Ouverture d'une caméra hors LAN : si les identifiants TURN de go2rtc
+	 * ont expiré (go2rtc resté arrêté la nuit, cronDaily manqué...), les
+	 * renouvelle et redémarre go2rtc avant d'ouvrir le flux. Au plus un essai
+	 * toutes les 10 min (mint en échec = pas de redémarrage), jamais pendant
+	 * qu'un spectateur regarde (le redémarrage couperait son flux).
+	 */
+	public static function ensureIceServersFresh() {
+		$expiresAt = config::byKey('go2rtcIceExpiresAt', 'JeedomConnect', '');
+		if ($expiresAt !== '' && (intval($expiresAt) == 0 || intval($expiresAt) > time() + 300)) {
+			return;
+		}
+		if (time() - intval(config::byKey('go2rtcIceLastRefresh', 'JeedomConnect', 0)) < 600) {
+			return;
+		}
+		if (!self::isInstalled() || self::info()['state'] != 'ok' || self::hasActiveConsumers()) {
+			return; // arrêté : le prochain start() renouvelle de toute façon
+		}
+		$lock = new JeedomConnectLock('Go2rtc_ensureStarted');
+		try {
+			if (!$lock->Lock()) {
+				return;
+			}
+			config::save('go2rtcIceLastRefresh', time(), 'JeedomConnect');
+			if (self::rewriteIceServers()) {
+				self::start(false);
+			}
+		} finally {
+			unset($lock);
+		}
+	}
+
+	/**
+	 * cronDaily : identifiants TURN neufs pour la journée (redémarrage de
+	 * go2rtc), sauf si un spectateur regarde - ensureIceServersFresh
+	 * rattrapera alors à la prochaine ouverture hors LAN après expiration.
+	 */
+	public static function dailyRefresh() {
+		if (!self::isInstalled() || self::info()['state'] != 'ok') {
+			return;
+		}
+		if (self::hasActiveConsumers()) {
+			JCLog::info('go2rtc: flux en cours, renouvellement nocturne des identifiants TURN reporté');
+			return;
+		}
+		$lock = new JeedomConnectLock('Go2rtc_ensureStarted');
+		try {
+			if (!$lock->Lock()) {
+				return;
+			}
+			config::save('go2rtcIceLastRefresh', time(), 'JeedomConnect');
+			if (self::rewriteIceServers()) {
+				self::start(false);
+			}
+		} finally {
+			unset($lock);
+		}
 	}
 
 	// Serveur RTSP de go2rtc désactivé : le plugin ne s'en sert pas (les flux
@@ -846,7 +1102,12 @@ class Go2rtc {
 		return $conflicts;
 	}
 
-	public static function start() {
+	/**
+	 * @param bool $refreshIce false si l'appelant vient déjà de renouveler
+	 *                         les identifiants TURN (ensureIceServersFresh,
+	 *                         dailyRefresh) - évite un 2e mint
+	 */
+	public static function start($refreshIce = true) {
 		if (!self::isInstalled()) {
 			throw new Exception(__("go2rtc n'est pas installé. Veuillez réinstaller les dépendances", __FILE__));
 		}
@@ -857,11 +1118,16 @@ class Go2rtc {
 		// Ne réécrit le fichier de config que s'il n'existe pas déjà : un
 		// redémarrage (ex. après un simple restart du plugin) ne doit pas
 		// effacer les streams que go2rtc y a lui-même persistés via ses PUT
-		// précédents (voir writeConfig()).
+		// précédents (voir writeConfig()). Seuls les identifiants TURN de
+		// go2rtc y sont renouvelés (rewriteIceServers - en cas d'échec du
+		// mint, les précédents restent en place).
 		if (!file_exists(self::getConfigPath())) {
 			self::writeConfig();
 		} else {
 			self::patchConfigFile();
+			if ($refreshIce) {
+				self::rewriteIceServers();
+			}
 		}
 
 		// Taille du log avant ce lancement : seule la sortie de CE lancement
@@ -910,6 +1176,7 @@ class Go2rtc {
 			// WebRTC en LAN fonctionne encore - simple avertissement.
 			JCLog::warning('go2rtc: port ' . $port . ' (' . $module . ') déjà utilisé par un autre programme - fonction ' . $module . ' de go2rtc dégradée');
 		}
+		self::registerMissingStreams();
 		return true;
 	}
 
@@ -1235,6 +1502,21 @@ class Go2rtc {
 			return;
 		}
 
+		try {
+			self::ensureStarted();
+		} catch (Exception $e) {
+			JCLog::error('go2rtc: impossible de démarrer le démon - ' . $e->getMessage());
+			return;
+		}
+		self::putStream($widgetId, $conf);
+	}
+
+	/**
+	 * PUT /api/streams du flux d'un widget, go2rtc supposé démarré (pas
+	 * d'ensureStarted ici : appelé aussi par start() lui-même, via
+	 * registerMissingStreams, sous le verrou d'ensureStarted).
+	 */
+	private static function putStream($widgetId, $conf) {
 		$url = JeedomConnectWidget::resolveConfUrl($conf, 'streamUrl', 'streamUrlInfo');
 		if (!is_string($url) || $url == '') {
 			JCLog::warning('go2rtc: pas de streamUrl pour le widget ' . $widgetId . ' - webrtcEnabled ignoré');
@@ -1246,13 +1528,6 @@ class Go2rtc {
 			'#password#' => rawurlencode($conf['password'] ?? ''),
 		);
 		$url = str_replace(array_keys($replaceArr), $replaceArr, $url);
-
-		try {
-			self::ensureStarted();
-		} catch (Exception $e) {
-			JCLog::error('go2rtc: impossible de démarrer le démon - ' . $e->getMessage());
-			return;
-		}
 
 		// 2e source facultative dédiée au canal retour (widget frigate dont
 		// le backchannel passe par le go2rtc de Frigate, voir
@@ -1284,5 +1559,100 @@ class Go2rtc {
 		}
 		$apiUrl = self::getLocalApiUrl() . '/api/streams?src=' . rawurlencode(self::streamName($widgetId));
 		self::curlRequest($apiUrl, 'DELETE');
+	}
+
+	/*
+	 * Les flux ne sont déclarés à go2rtc qu'à la sauvegarde d'un widget (et
+	 * seulement si un champ utile au flux a changé, voir
+	 * JeedomConnectWidget::go2rtcRegistrationNeeded) : un flux perdu (PUT
+	 * refusé ou go2rtc arrêté à ce moment-là, go2rtc.yaml régénéré...)
+	 * n'était plus jamais redéclaré - "stream not found" en WebRTC comme en
+	 * MSE, l'app se rabattait sur les clichés (cas réel 2026-12). D'où une
+	 * vérification à chaque ouverture hors LAN (ensureStreamRegistered) et
+	 * au démarrage de go2rtc (registerMissingStreams, qui couvre aussi le LAN :
+	 * l'app s'y connecte directement à go2rtc, sans passer par le plugin).
+	 */
+
+	/**
+	 * @return array|null noms des flux connus de go2rtc, null si son API ne
+	 *                     répond pas
+	 */
+	private static function listStreamNames() {
+		$streams = self::fetchStreams();
+		return $streams === null ? null : array_map('strval', array_keys($streams));
+	}
+
+	/**
+	 * @return array|null GET /api/streams de go2rtc (nom => {producers,
+	 *                     consumers}), null si son API ne répond pas
+	 */
+	private static function fetchStreams() {
+		$ch = curl_init();
+		curl_setopt($ch, CURLOPT_URL, self::getLocalApiUrl() . '/api/streams');
+		curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+		curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 2);
+		curl_setopt($ch, CURLOPT_TIMEOUT, 5);
+		$body = curl_exec($ch);
+		$httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+		curl_close($ch);
+		if ($body === false || $httpCode != 200) {
+			return null;
+		}
+		$decoded = json_decode($body, true);
+		return is_array($decoded) ? $decoded : null;
+	}
+
+	/**
+	 * Redéclare le flux du widget s'il est absent de go2rtc. Pas de PUT
+	 * systématique : il remplacerait l'objet stream de go2rtc, et un 2e
+	 * spectateur ouvrirait alors sa propre connexion à la caméra.
+	 */
+	public static function ensureStreamRegistered($widgetId, $conf) {
+		if (empty($conf['webrtcEnabled'])) {
+			return;
+		}
+		$names = self::listStreamNames();
+		if ($names !== null && in_array(self::streamName($widgetId), $names, true)) {
+			return;
+		}
+		JCLog::info('go2rtc: flux ' . self::streamName($widgetId) . ' absent, nouvel enregistrement');
+		self::registerStream($widgetId, $conf);
+	}
+
+	/**
+	 * Déclare à go2rtc, juste après son démarrage, les flux des widgets
+	 * caméra go2rtc qu'il ne connaît pas.
+	 */
+	private static function registerMissingStreams() {
+		try {
+			$names = null;
+			for ($i = 0; $i < 10 && $names === null; $i++) {
+				$names = self::listStreamNames();
+				if ($names === null) {
+					usleep(500000); // API pas encore à l'écoute juste après le lancement
+				}
+			}
+			if ($names === null) {
+				JCLog::warning('go2rtc: API injoignable après le démarrage, flux non vérifiés');
+				return;
+			}
+			foreach (JeedomConnectWidget::getAllConfigurations() as $item) {
+				$light = is_array($item['conf']) ? $item['conf'] : array();
+				if (!in_array($light['type'] ?? '', array('camera', 'frigate')) || empty($light['webrtcEnabled'])) {
+					continue;
+				}
+				if (in_array(self::streamName($item['id']), $names, true)) {
+					continue;
+				}
+				$conf = JeedomConnectWidget::getConfiguration($item['id'], '', null);
+				if (!is_array($conf)) {
+					continue;
+				}
+				JCLog::info('go2rtc: flux ' . self::streamName($item['id']) . ' absent au démarrage, nouvel enregistrement');
+				self::putStream($item['id'], $conf);
+			}
+		} catch (Exception $e) {
+			JCLog::warning('go2rtc: vérification des flux au démarrage échouée - ' . $e->getMessage());
+		}
 	}
 }
