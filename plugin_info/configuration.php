@@ -185,6 +185,19 @@ sendVarToJS('userHash', $userHash);
       </div>
     </div>
 
+    <div class="row">
+      <div class="form-group col-lg-4">
+        <label class="col-lg-6 control-label">{{Port go2rtc}}
+          <sup>
+            <i class="fas fa-question-circle floatright" title="{{Port de go2rtc (flux vidéo des widgets caméra et Frigate). À changer seulement si un autre programme utilise déjà ce port sur cette machine (go2rtc de Frigate ou de Home Assistant par exemple). go2rtc redémarre à la sauvegarde ; l'application prend le nouveau port à sa prochaine connexion.}}"></i>
+          </sup>
+        </label>
+        <div class="col-lg-3">
+          <input class="configKey form-control" type="number" min="1" max="65535" data-l1key="go2rtcPort" placeholder="1984" />
+        </div>
+      </div>
+    </div>
+
     <br />
     <!-- TURN hors LAN + tunnel webview : voir la modale "Services de
          streaming" (page Gestion), desktop/modal/streamingServices.JeedomConnect.php -->

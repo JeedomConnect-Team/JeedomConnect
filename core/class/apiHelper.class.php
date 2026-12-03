@@ -1422,6 +1422,8 @@ class apiHelper {
       'internalHttpUrl' => config::byKey('internHttpUrl', 'JeedomConnect', network::getNetworkAccess('internal')),
       'wsAddress' => config::byKey('wsAddress', 'JeedomConnect', 'ws://' . config::byKey('externalAddr') . ':8090'),
       'internalWsAddress' => config::byKey('internWsAddress', 'JeedomConnect', 'ws://' . config::byKey('internalAddr', 'core', 'localhost') . ':8090'),
+      // port de l'API go2rtc, joint directement par l'app en LAN (webrtcPlayer.js)
+      'go2rtcPort' => Go2rtc::getPort(),
       'pluginJeedomVersion' => "v" . $versionJson['version'] . $beta
     );
 

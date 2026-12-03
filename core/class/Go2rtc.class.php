@@ -64,8 +64,16 @@ class Go2rtc {
 		return jeedom::getTmpFolder(__CLASS__) . '/go2rtc.pid';
 	}
 
+	const DEFAULT_PORT = 1984;
+
+	// Port de l'API go2rtc (/api/streams en local, /api/ws en LAN depuis
+	// l'app), réglable sur la page de configuration du plugin : un autre
+	// go2rtc (Frigate, Home Assistant, autre plugin...) peut déjà occuper 1984
+	// sur la même machine (constaté chez un utilisateur, 2026-12). L'app le
+	// reçoit dans pluginConfig (apiHelper::getPluginConfig).
 	public static function getPort() {
-		return intval(config::byKey('go2rtcPort', 'JeedomConnect', 1984));
+		$port = intval(config::byKey('go2rtcPort', 'JeedomConnect', self::DEFAULT_PORT));
+		return ($port > 0 && $port <= 65535) ? $port : self::DEFAULT_PORT;
 	}
 
 	public static function getLocalApiUrl() {
@@ -647,10 +655,18 @@ class Go2rtc {
 			. "  allow_paths:\n"
 			. "    - /api/streams\n"
 			. "    - /api/ws\n"
+			. self::RTSP_DISABLED_YAML
 			. $webrtcYaml
 			. "streams:\n";
 		file_put_contents(self::getConfigPath(), $yaml);
 	}
+
+	// Serveur RTSP de go2rtc désactivé : le plugin ne s'en sert pas (les flux
+	// sont lus en WebRTC / MSE via /api/ws), et il prenait par défaut le port
+	// 8554, celui du restream de Frigate quand Frigate tourne sur la même
+	// machine. Les sources rtsp:// restent lisibles (client RTSP enregistré
+	// avant le test de listen, go2rtc internal/rtsp/rtsp.go).
+	const RTSP_DISABLED_YAML = "rtsp:\n  listen: \"\"\n";
 
 	// origin "*" : désactive la vérification d'Origin du WebSocket /api/ws
 	// (internal/api/ws/ws.go, CheckOrigin toujours vrai) et ajoute les en-têtes
@@ -664,22 +680,170 @@ class Go2rtc {
 	const API_ORIGIN_LINE = "  origin: \"*\"\n";
 
 	/**
-	 * Ajoute API_ORIGIN_LINE à un fichier de config déjà existant (installs
-	 * antérieures) : start() ne régénère jamais un fichier présent, pour ne
-	 * pas perdre les streams que go2rtc y a persistés lui-même.
+	 * Met à jour un fichier de config déjà existant : start() ne régénère
+	 * jamais un fichier présent, pour ne pas perdre les streams que go2rtc y a
+	 * persistés lui-même. Impose :
+	 * - api.origin "*" (voir API_ORIGIN_LINE) ;
+	 * - api.listen = port de la configuration du plugin (getPort) - la page
+	 *   de configuration fait foi, une modification à la main du fichier est
+	 *   écrasée (le plugin et l'app utiliseraient sinon un autre port) ;
+	 * - rtsp.listen "" (voir RTSP_DISABLED_YAML).
+	 *
+	 * @return bool true si le fichier a été modifié
 	 */
-	private static function ensureApiOrigin() {
+	private static function patchConfigFile() {
 		$path = self::getConfigPath();
-		$content = file_get_contents($path);
-		if ($content === false || preg_match('/^\s+origin:/m', $content)) {
+		$content = @file_get_contents($path);
+		if ($content === false) {
+			return false;
+		}
+		$patched = self::setYamlSectionKey($content, 'api', 'origin', '"*"');
+		$patched = self::setYamlSectionKey($patched, 'api', 'listen', '":' . self::getPort() . '"');
+		$patched = self::setYamlSectionKey($patched, 'rtsp', 'listen', '""');
+		if ($patched === $content) {
+			return false;
+		}
+		file_put_contents($path, $patched);
+		JCLog::info('go2rtc: configuration mise à jour (port API ' . self::getPort() . ', serveur RTSP désactivé)');
+		return true;
+	}
+
+	/**
+	 * Pose "<key>: <value>" dans la section de premier niveau $section d'un
+	 * YAML simple (celui écrit par writeConfig puis réécrit par go2rtc) :
+	 * remplace la clé si elle existe parmi les enfants directs, l'ajoute en
+	 * tête de section sinon ; section absente = créée avant "streams:" (ou à
+	 * la fin). Pas de parseur YAML disponible côté Jeedom (ext yaml rarement
+	 * installée), d'où ce traitement ligne à ligne.
+	 */
+	private static function setYamlSectionKey($content, $section, $key, $value) {
+		$lines = explode("\n", $content);
+		$entry = $key . ': ' . $value;
+		$sectionIdx = null;
+		foreach ($lines as $i => $line) {
+			if (preg_match('/^' . preg_quote($section, '/') . ':\s*$/', $line)) {
+				$sectionIdx = $i;
+				break;
+			}
+		}
+		if ($sectionIdx === null) {
+			$at = count($lines);
+			foreach ($lines as $i => $line) {
+				if (preg_match('/^streams:/', $line)) {
+					$at = $i;
+					break;
+				}
+			}
+			if ($at == count($lines) && $at > 0 && $lines[$at - 1] === '') {
+				$at--; // fichier terminé par "\n" : avant la dernière ligne vide
+			}
+			array_splice($lines, $at, 0, array($section . ':', '  ' . $entry));
+			return implode("\n", $lines);
+		}
+		$indent = null;
+		for ($i = $sectionIdx + 1; $i < count($lines); $i++) {
+			$line = rtrim($lines[$i], "\r");
+			if (trim($line) === '') {
+				continue;
+			}
+			if (!preg_match('/^([ \t]+)/', $line, $m)) {
+				break; // section suivante
+			}
+			if ($indent === null) {
+				$indent = $m[1];
+			}
+			if ($m[1] !== $indent) {
+				continue; // niveau plus profond (liste allow_paths...)
+			}
+			if (preg_match('/^' . preg_quote($indent . $key, '/') . ':/', $line)) {
+				if ($line !== $indent . $entry) {
+					$lines[$i] = $indent . $entry;
+				}
+				return implode("\n", $lines);
+			}
+		}
+		array_splice($lines, $sectionIdx + 1, 0, array(($indent ?? '  ') . $entry));
+		return implode("\n", $lines);
+	}
+
+	/**
+	 * Port configuré dans le fichier de config actuel (api.listen), null si
+	 * introuvable.
+	 */
+	private static function getConfiguredPort() {
+		$content = @file_get_contents(self::getConfigPath());
+		if ($content === false) {
+			return null;
+		}
+		$inApi = false;
+		foreach (explode("\n", $content) as $line) {
+			if (preg_match('/^\S/', $line)) {
+				$inApi = (bool) preg_match('/^api:\s*$/', $line);
+			} elseif ($inApi && preg_match('/^[ \t]+listen:\s*["\']?[^:"\']*:(\d+)/', $line, $p)) {
+				return intval($p[1]);
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Appelé après la sauvegarde de la configuration du plugin
+	 * (JeedomConnect::postConfig_go2rtcPort) : applique un nouveau port au
+	 * fichier de config, et redémarre go2rtc s'il tournait. Rien à faire si
+	 * le port n'a pas changé (le coeur appelle postConfig_* à chaque
+	 * sauvegarde de la page, même sans modification).
+	 */
+	public static function applyPortChange() {
+		if (!file_exists(self::getConfigPath()) || self::getConfiguredPort() === self::getPort()) {
 			return;
 		}
-		$patched = preg_replace('/^api:\s*\n/m', "api:\n" . self::API_ORIGIN_LINE, $content, 1, $count);
-		if ($count === 1) {
-			file_put_contents($path, $patched);
-		} else {
-			JCLog::warning('go2rtc: section api: introuvable dans la config, origin non ajouté');
+		$wasRunning = self::info()['state'] == 'ok';
+		self::patchConfigFile();
+		if ($wasRunning) {
+			JCLog::info('go2rtc: port API passé à ' . self::getPort() . ' - redémarrage');
+			self::start();
 		}
+	}
+
+	/**
+	 * Attend que go2rtc ait tenté d'ouvrir ses ports (ligne "[api] listen"
+	 * dans son log, au plus 3 s) puis renvoie les ports qu'il n'a pas pu
+	 * ouvrir car déjà utilisés : array(module => port), ex. array('api' =>
+	 * 1984). go2rtc ne s'arrête PAS quand son API ne peut pas écouter : le
+	 * processus tourne sans API, info() le voit "ok" et registerStream
+	 * enregistrait les flux... dans l'autre programme qui tient le port.
+	 */
+	private static function readListenConflicts($logFile, $offset) {
+		$output = '';
+		for ($i = 0; $i < 15; $i++) {
+			usleep(200000);
+			clearstatcache(true, $logFile);
+			if (!file_exists($logFile)) {
+				continue;
+			}
+			$size = filesize($logFile);
+			if ($size < $offset) {
+				$offset = 0; // log tourné entre-temps
+			}
+			$output = (string) @file_get_contents($logFile, false, null, $offset, min(max($size - $offset, 0), 65536));
+			if (strpos($output, '[api] listen') !== false) {
+				usleep(300000); // laisse webrtc / srtp écrire leur ligne
+				clearstatcache(true, $logFile);
+				$size = filesize($logFile);
+				$output = (string) @file_get_contents($logFile, false, null, $offset, min(max($size - $offset, 0), 65536));
+				break;
+			}
+		}
+		$conflicts = array();
+		foreach (explode("\n", $output) as $line) {
+			if (stripos($line, 'address already in use') === false) {
+				continue;
+			}
+			$module = preg_match('/\[(\w+)\]/', $line, $m) ? $m[1] : '?';
+			$port = preg_match('/:(\d+): bind: address already in use/i', $line, $p) ? intval($p[1]) : 0;
+			$conflicts[$module] = $port;
+		}
+		return $conflicts;
 	}
 
 	public static function start() {
@@ -697,12 +861,18 @@ class Go2rtc {
 		if (!file_exists(self::getConfigPath())) {
 			self::writeConfig();
 		} else {
-			self::ensureApiOrigin();
+			self::patchConfigFile();
 		}
+
+		// Taille du log avant ce lancement : seule la sortie de CE lancement
+		// est analysée par readListenConflicts (comme startBridge).
+		$logFile = log::getPathToLog('JeedomConnect_go2rtc');
+		clearstatcache(true, $logFile);
+		$logOffset = file_exists($logFile) ? filesize($logFile) : 0;
 
 		$cmd = escapeshellarg(self::getBinaryPath()) . ' -config ' . escapeshellarg(self::getConfigPath());
 		$pidFile = self::getPidFile();
-		exec($cmd . ' >> ' . log::getPathToLog('JeedomConnect_go2rtc') . ' 2>&1 & echo $! > ' . escapeshellarg($pidFile));
+		exec($cmd . ' >> ' . $logFile . ' 2>&1 & echo $! > ' . escapeshellarg($pidFile));
 
 		$i = 0;
 		while ($i < 10) {
@@ -718,6 +888,28 @@ class Go2rtc {
 			return false;
 		}
 		message::removeAll('JeedomConnect', 'unableStartGo2rtc');
+
+		$conflicts = self::readListenConflicts($logFile, $logOffset);
+		if (isset($conflicts['api'])) {
+			// Sans son API, ce go2rtc ne sert à rien, et le laisser tourner
+			// ferait croire à info() qu'il est opérationnel : arrêté, et
+			// message explicite (l'app, elle, attendait 30 s puis se
+			// repliait sur les clichés, sans indice sur la cause).
+			self::stop();
+			$msg = sprintf(
+				__("go2rtc (flux caméra) n'a pas pu démarrer : le port %d est déjà utilisé par un autre programme sur cette machine (autre go2rtc de Frigate, Home Assistant, autre plugin...). Choisissez un autre port dans la configuration du plugin JeedomConnect (Port go2rtc).", __FILE__),
+				self::getPort()
+			);
+			JCLog::error($msg);
+			message::add('JeedomConnect', $msg, '', 'go2rtcPortInUse');
+			throw new Exception($msg);
+		}
+		message::removeAll('JeedomConnect', 'go2rtcPortInUse');
+		foreach ($conflicts as $module => $port) {
+			// webrtc (8555) : go2rtc retombe sur des ports aléatoires, le
+			// WebRTC en LAN fonctionne encore - simple avertissement.
+			JCLog::warning('go2rtc: port ' . $port . ' (' . $module . ') déjà utilisé par un autre programme - fonction ' . $module . ' de go2rtc dégradée');
+		}
 		return true;
 	}
 
@@ -729,7 +921,11 @@ class Go2rtc {
 			system::kill($pid);
 			@unlink($pid_file);
 		}
-		system::kill('go2rtc -config');
+		// Processus orphelin (fichier pid perdu) : uniquement NOTRE binaire.
+		// L'ancien motif 'go2rtc -config' (grep -i + kill -9 sous sudo dans
+		// system::kill) tuait aussi tout autre go2rtc de la machine lancé de
+		// la même façon (Home Assistant, Frigate hors Docker, autre plugin...).
+		system::kill('plugins/JeedomConnect/.*/go2rtc -config');
 		self::stopBridge();
 		sleep(1);
 	}

@@ -1842,6 +1842,29 @@ class JeedomConnect extends eqLogic {
 	public static function preConfig_longitude($value) {
 		return preg_replace('/[^0-9.,]/', '', $value);
 	}
+
+	/**
+	 * Port de l'API go2rtc (Go2rtc::getPort) : vide = 1984 ; refusé s'il est
+	 * invalide ou s'il est celui du pont WebRTC (Go2rtc::getBridgePort, 1985
+	 * par défaut, en écoute sur 127.0.0.1).
+	 */
+	public static function preConfig_go2rtcPort($value) {
+		$value = trim((string) $value);
+		if ($value === '') {
+			return Go2rtc::DEFAULT_PORT;
+		}
+		if (!ctype_digit($value) || intval($value) < 1 || intval($value) > 65535) {
+			throw new Exception(__('Port go2rtc invalide : ', __FILE__) . $value);
+		}
+		if (intval($value) == Go2rtc::getBridgePort()) {
+			throw new Exception(sprintf(__('Le port %d est déjà utilisé par le pont WebRTC du plugin, choisissez-en un autre pour go2rtc', __FILE__), intval($value)));
+		}
+		return intval($value);
+	}
+
+	public static function postConfig_go2rtcPort($value) {
+		Go2rtc::applyPortChange();
+	}
 	/**
 	 * ensure userImgPath doesn't start with / and ends with /
 	 */
