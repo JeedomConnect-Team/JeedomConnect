@@ -628,8 +628,11 @@ class apiHelper {
           break;
 
         case 'SET_LOG':
-          $action = $param['level'] ?? 'debug';
-          JCLog::$action($param['text'] ?? '');
+          // level comes from the app: only the JCLog levels (an unknown one was a fatal error)
+          $action = in_array($param['level'] ?? '', array('debug', 'info', 'warning', 'error'), true) ? $param['level'] : 'debug';
+          // the equipment name: an app error in the log / message center didn't say which phone sent it
+          $logPrefix = is_object($eqLogic) ? '[' . $eqLogic->getName() . '] ' : '';
+          JCLog::$action($logPrefix . ($param['text'] ?? ''));
           return null;
           break;
 
