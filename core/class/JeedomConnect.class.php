@@ -414,7 +414,7 @@ class JeedomConnect extends eqLogic {
 		$pluginInfo = self::getPluginInfo();
 		JCLog::debug('plugin info => ' . json_encode($pluginInfo));
 
-		$version = 'tag_notifBin_' . JeedomConnectUtils::isBeta(true);
+		$version = 'tag_notifBin_stable'; // single channel since 1.31.0 (tag_notifBin_beta kept for older plugins)
 		JCLog::debug('   looking for version => ' . json_encode($version));
 		$tag = $pluginInfo[$version] ?? 'unknown';
 		if ($tag == 'unknown') throw new Exception("Version notification non disponible => " . $version);
@@ -1997,7 +1997,7 @@ class JeedomConnect extends eqLogic {
 
 		$pluginInfo = self::getPluginInfo();
 
-		$version = 'tag_notifBin_' . JeedomConnectUtils::isBeta(true);
+		$version = 'tag_notifBin_stable'; // single channel since 1.31.0
 		$tag = $pluginInfo[$version] ?? 'unknown';
 
 
@@ -2755,16 +2755,8 @@ class JeedomConnect extends eqLogic {
 	}
 
 	public static function getPluginInfo() {
-
-		$pluginInfo = json_decode(file_get_contents(self::$_plugin_info_dir . 'version.json'), true);
-		$branchInfo = array(
-			"typeVersion" => JeedomConnectUtils::isBeta(true),
-			"enrollment" => "https://jeedomconnect-team.github.io/jc-doc/docs/documentation/faq#qBeta"
-		);
-
-		$result = array_merge($pluginInfo, $branchInfo);
-
-		return $result;
+		// single channel since 1.31.0: no more "typeVersion" (beta / stable) nor beta enrollment link
+		return json_decode(file_get_contents(self::$_plugin_info_dir . 'version.json'), true);
 	}
 
 	public static function displayMessageInfo() {
@@ -2773,11 +2765,6 @@ class JeedomConnect extends eqLogic {
 
 		$apkVersionRequired = $pluginInfo['require'];
 		message::add('JeedomConnect',  'Ce plugin nécessite d\'utiliser l\'application en version minimum : ' . $apkVersionRequired . '. Si nécessaire, pensez à mettre à jour votre application depuis votre Store');
-
-		if ($pluginInfo['typeVersion'] == 'beta') {
-			$enrollmentLink = htmlentities('<a href="' . $pluginInfo['enrollment'] . '" target="_blank">en cliquant ici</a>');
-			message::add('JeedomConnect',  'Si ça n\'est pas déjà fait, pensez à vous inscrire dans le programme beta-testeur de l\'application sur le Store : ' . $enrollmentLink);
-		}
 	}
 
 
@@ -2984,9 +2971,7 @@ class JeedomConnect extends eqLogic {
 
 	public static function getConfigForCommunity($str = true) {
 
-		$pluginType = JeedomConnectUtils::isBeta(true);
-
-		$infoPlugin = '<b>Version JC</b> : ' . config::byKey('version', 'JeedomConnect', '#NA#') . ' ' . $pluginType  . '<br/>';
+		$infoPlugin = '<b>Version JC</b> : ' . config::byKey('version', 'JeedomConnect', '#NA#') . '<br/>';
 
 		$infoPlugin .= '<b>Version OS</b> : ' .  system::getDistrib() . ' ' . system::getOsVersion() . '<br/>';
 
@@ -3007,9 +2992,10 @@ class JeedomConnect extends eqLogic {
 			$versionAppConfig = $eqLogic->getConfiguration('appVersion');
 			$versionAppTypeConfig = $eqLogic->getConfiguration('appTypeVersion');
 			$buildVersion = $eqLogic->getConfiguration('buildVersion');
-			$warn = ($versionAppTypeConfig != '' && $versionAppTypeConfig != $pluginType) ? ' <i class="fas fa-exclamation-triangle" style="color:red"></i> ' : '';
+			// single channel since 1.31.0: only an app of the former beta channel is still flagged
+			$oldBeta = ($versionAppTypeConfig == 'beta') ? ' (ancienne bêta)' : '';
 			$buildVersionApp = ($buildVersion != '') ? ' (' . $buildVersion . ')' : '';
-			$versionApp = $versionAppConfig != '' ? 'v' . $versionAppConfig . $buildVersionApp . ' ' . $versionAppTypeConfig . $warn  : $versionAppConfig;
+			$versionApp = $versionAppConfig != '' ? 'v' . $versionAppConfig . $buildVersionApp . $oldBeta : $versionAppConfig;
 
 			$connexionType = $eqLogic->getConfiguration('useWs') == '1' ? 'ws'  : '';
 			$withPolling = $eqLogic->getConfiguration('polling') == '1' ? 'polling'  : '';

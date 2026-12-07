@@ -32,10 +32,6 @@ foreach (JeedomConnect::getAllJCequipment() as $eqLogic) {
   if (!is_null($configFile) && !array_key_exists('formatVersion', $configFile)) $existOldFormat = true;
 }
 
-$pluginVersion = JeedomConnect::getPluginInfo();
-$apkLink = $pluginVersion['enrollment'];
-$beta = $pluginVersion['typeVersion'] == 'beta';
-
 $orderBy = config::byKey('jcOrderByDefault', 'JeedomConnect', 'object');
 $orderByArray = array(
   "object" => "Pièce",
@@ -67,22 +63,6 @@ sendVarToJS('userHash', $userHash);
 <form class="form-horizontal jeedomConnect">
 
   <?php
-  if ($beta) {
-  ?>
-    <div style="text-align:center;margin-bottom:10px;">
-      <div style="margin-bottom:10px;">
-        <span class="alert alert-success">
-          <a href="<?= $apkLink ?>" style="color: white !important;padding: 0px 10px;" target="_blank">S'enregister en tant que bêta-testeur</a>
-        </span>
-      </div>
-
-      <div>
-        <span>Afin d'accèder à l'application dans sa version bêta depuis le Store, vous devez être inscrit comme bêta-testeur</span>
-      </div>
-    </div>
-  <?php
-  }
-
   if (JeedomConnect::install_notif_info() == 'nok') {
   ?>
 

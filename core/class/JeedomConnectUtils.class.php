@@ -344,24 +344,10 @@ class JeedomConnectUtils {
         return array('icon' => $newIconClass, 'source' => '', 'name' => '', 'color' => '');
     }
 
-    public static function isBeta($text = false) {
-        $plugin = plugin::byId('JeedomConnect');
-        $update = $plugin->getUpdate();
-        $isBeta = false;
-        if (is_object($update)) {
-            $version = $update->getConfiguration('version');
-            $isBeta = ($version && $version != 'stable');
-        }
-
-        if ($text) {
-            return $isBeta ? 'beta' : 'stable';
-        }
-        return $isBeta;
-    }
-
+    // Un seul canal depuis la 1.31.0 (plus de version bêta, plugin comme application) : les branches
+    // beta et master du market portent la même version, le canal choisi dans Jeedom ne change plus rien.
     public static function getLinks() {
 
-        $isBeta = self::isBeta();
         $linksData = json_decode(file_get_contents(JeedomConnect::$_plugin_info_dir . 'links.json'), true);
 
         foreach ($linksData as $key => $item) {
@@ -371,7 +357,7 @@ class JeedomConnectUtils {
             }
 
             if ($item['id'] == 'changelog') {
-                $item['link'] .=  $isBeta ? "beta" : "stable";
+                $item['link'] .= "stable";
                 $linksData[$key] = $item;
                 continue;
             }
@@ -1455,23 +1441,6 @@ class JeedomConnectUtils {
             throw new Exception("Issue while copying the config");
         }
         return;
-    }
-
-    public static function checkAppVsPluginVersion() {
-
-        $pluginVersion = self::isBeta(true); //'beta' or 'stable'
-
-        $check = false;
-
-        foreach (JeedomConnect::getAllJCequipment() as $eqLogic) {
-            $appTypeVersion = $eqLogic->getConfiguration('appTypeVersion');
-            if ($appTypeVersion != '' && $appTypeVersion != $pluginVersion) {
-                JCLog::error('La version applicative (' . $appTypeVersion . ') ne coïncide pas avec la version du plugin (' . $pluginVersion . ') pour l\'équipement ' . $eqLogic->getName() . ' (' . $eqLogic->getId() . ')');
-                $check = true;
-            }
-        }
-
-        return $check;
     }
 
     public static function installAndMigration() {

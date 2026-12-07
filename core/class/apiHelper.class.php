@@ -953,15 +953,7 @@ class apiHelper {
       return array('type' => 'EQUIPMENT_DISABLE');
     }
 
-    //check if plugin=app type version => stable/stable or beta/beta
-    // TODO temp no check
-    /*
-    $pluginType = JeedomConnectUtils::isBeta() ? 'beta' : 'stable';
-    if (config::byKey('ctrl::appTypeVersion', 'JeedomConnect', true) && key_exists('appTypeVersion', $param) &&  $param['appTypeVersion'] != $pluginType) {
-      JCLog::warning("App and Plugin not aligned : beta/beta or stable/stable. Here app=" . $param['appTypeVersion'] . "/plugin=" . $pluginType);
-      return array('type' => 'BAD_TYPE_VERSION');
-    }
-    */
+    // no beta / stable alignment check any more: single channel since 1.31.0
 
     //check version requirement
     if (version_compare($param['appVersion'], $versionJson['require'], "<")) {
@@ -1515,7 +1507,6 @@ class apiHelper {
     $returnType = 'PLUGIN_CONFIG';
 
     $versionJson = JeedomConnect::getPluginInfo();
-    $beta = JeedomConnectUtils::isBeta() ? " (beta)" : "";
 
     $payload =  array(
       'useWs' => is_object($eqLogic) ?  $eqLogic->getConfiguration('useWs', 0) : 0,
@@ -1526,7 +1517,7 @@ class apiHelper {
       'internalWsAddress' => config::byKey('internWsAddress', 'JeedomConnect', 'ws://' . config::byKey('internalAddr', 'core', 'localhost') . ':8090'),
       // port de l'API go2rtc, joint directement par l'app en LAN (webrtcPlayer.js)
       'go2rtcPort' => Go2rtc::getPort(),
-      'pluginJeedomVersion' => "v" . $versionJson['version'] . $beta
+      'pluginJeedomVersion' => "v" . $versionJson['version']
     );
 
     return (!$withType) ? $payload : JeedomConnectUtils::addTypeInPayload($payload, $returnType);
