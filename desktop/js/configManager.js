@@ -133,6 +133,50 @@ function refreshWidgetData() {
 	refreshWidgetsContent();
 }
 
+// Multi-Jeedom (phase 2): a widget of another Jeedom of the user, added from the app, is a "remote"
+// entry of this layout, without an id here (null). It can be moved and removed here; it is edited on
+// its own Jeedom.
+function isRemoteEntry(entry) {
+	return entry != undefined && entry.type === 'remote' && entry.remote != undefined;
+}
+
+// entry of the layout with the widget id `id` ('null' / null = a remote entry)
+function sameEntryId(entry, id) {
+	if (id === null || id === undefined || id === 'null' || id === '') {
+		return entry.id === null || entry.id === undefined;
+	}
+	return entry.id == id;
+}
+
+function escapeRemoteText(text) {
+	return $('<div>').text(text === undefined || text === null ? '' : String(text)).html().replace(/"/g, '&quot;');
+}
+
+function remoteWidgetInfo() {
+	$('#jc-assistant').showAlert({ message: 'Ce widget appartient à un autre Jeedom : modifiez-le depuis ce Jeedom.', level: 'warning' });
+}
+
+function remoteWidgetItem(entry, inGroup) {
+	var remote = entry.remote || {};
+	var type = widgetsList.widgets.find(w => w.type == remote.widgetType);
+	var icon = type
+		? `<img src="plugins/JeedomConnect/data/img/${type.img}" class="imgList"/>`
+		: '<i class="mdi mdi-cloud-outline" style="font-size:24px;margin-right:10px;"></i>';
+	var name = escapeRemoteText(remote.name || entry.name);
+	var jeedom = escapeRemoteText(remote.jeedomName || '?');
+	var args = `'null','${entry.parentId}','${entry.index}'`;
+	var upDown = inGroup ? '' : `<i class="mdi mdi-arrow-up-circle" title="Monter" style="color:orange;font-size:24px;margin-right:10px;margin-left:10px;" aria-hidden="true" onclick="upWidget(${args});"></i>
+			<i class="mdi mdi-arrow-down-circle" title="Descendre" style="color:orange;font-size:24px;margin-right:10px;" aria-hidden="true" onclick="downWidget(${args});"></i>`;
+	return `<li class="widgetItem widgetRemote" data-id="null" data-parentId="${entry.parentId}" data-index="${entry.index}"><a title="Widget de ${jeedom} (id=${escapeRemoteText(remote.id)} sur ce Jeedom)
+widgetId=${entry.widgetId}" onclick="remoteWidgetInfo();">
+			${icon}${name} <i class="mdi mdi-cloud-outline" title="Widget d'un autre Jeedom"></i><br/>
+			<span style="font-size:12px;margin-left:40px;">Widget de ${jeedom}</span></a>
+			<i class="mdi mdi-arrow-up-down-bold" title="Déplacer" style="color:rgb(80, 120, 170);font-size:24px;margin-right:10px;margin-left:10px;cursor:grab!important;" aria-hidden="true"></i>
+			${upDown}
+			<i class="mdi mdi-minus-circle" title="Supprimer" style="color:rgb(185, 58, 62);font-size:24px;margin-right:10px;" aria-hidden="true" onclick="deleteWidget(${args});"></i>
+			<i class="mdi mdi-arrow-right-circle" title="Déplacer vers..." style="color:rgb(50, 130, 60);font-size:24px;margin-right:10px;" aria-hidden="true" onclick="moveWidgetModal(${args});"></i></li>`;
+}
+
 function refreshWidgetsContent() {
 	var parentId = $("#widgetsParents-select option:selected").attr('value');
 	var rootElmts = getRootObjects(parentId);
@@ -144,6 +188,10 @@ function refreshWidgetsContent() {
 	// console.log(" ==== tous les widgets ===> ", allWidgetsDetail);
 	$.each(rootElmts, function (key, value) {
 		var hideSpan = '<span class="pull-right"><i class="fas fa-eye-slash"></i></span>';
+		if (isRemoteEntry(value)) {
+			items.push(remoteWidgetItem(value, false));
+			return true;
+		}
 		var val = allWidgetsDetail.find(w => w.id == value.id);
 		if (val != undefined && val.type !== undefined) { //it is a widget
 			$("#selWidgetDetail option[data-widget-id=" + val.id + "]").attr('data-exist', true);
@@ -194,6 +242,10 @@ function refreshWidgetsContent() {
 			});
 			items.push(`<li><ul class="tabSubUL widgetGroup" data-id="${value.id}">`);
 			$.each(curWidgets, function (key, wid) {
+				if (isRemoteEntry(wid)) {
+					items.push(remoteWidgetItem(wid, true));
+					return true;
+				}
 				var w = allWidgetsDetail.find(x => x.id == wid.id);
 				if (w != undefined) {
 					$("#selWidgetDetail option[data-widget-id=" + w.id + "]").attr('data-exist', true);
@@ -1232,7 +1284,7 @@ function upWidget(widgetId, widgetParentId, widgetIndex) {
 	var rootElmts = getRootObjects(parentId);
 	if (widgetParentId == 'undefined') { widgetParentId = undefined; }
 	widgetIndex = parseInt(widgetIndex);
-	var widgetToMove = configData.payload.widgets.find(w => w.id == widgetId & w.index == widgetIndex & w.parentId == widgetParentId);
+	var widgetToMove = configData.payload.widgets.find(w => sameEntryId(w, widgetId) & w.index == widgetIndex & w.parentId == widgetParentId);
 	if (configData.payload.groups.find(g => g.id == widgetParentId) === undefined) { //widget is not in a group
 		if (widgetIndex == 0) {
 			console.log("can't move this widget");
@@ -1280,7 +1332,7 @@ function downWidget(widgetId, widgetParentId, widgetIndex) {
 	var rootElmts = getRootObjects(parentId);
 	if (widgetParentId == 'undefined') { widgetParentId = undefined; }
 	widgetIndex = parseInt(widgetIndex);
-	var widgetToMove = configData.payload.widgets.find(w => w.id == widgetId & w.index == widgetIndex & w.parentId == widgetParentId);
+	var widgetToMove = configData.payload.widgets.find(w => sameEntryId(w, widgetId) & w.index == widgetIndex & w.parentId == widgetParentId);
 	if (configData.payload.groups.find(g => g.id == widgetParentId) === undefined) { //widget is not in a group
 		if (widgetIndex == getMaxIndex(rootElmts)) {
 			console.log("can't move this widget");
@@ -1332,7 +1384,7 @@ function deleteWidget(widgetId, widgetParentId, widgetIndex) {
 
 function removeWidgetAssistant(widgetId, widgetParentId, widgetIndex) {
 	if (widgetParentId == 'undefined') { widgetParentId = undefined; }
-	configData.payload.widgets = configData.payload.widgets.filter(w => w.id != widgetId | w.index != widgetIndex | w.parentId != widgetParentId);
+	configData.payload.widgets = configData.payload.widgets.filter(w => !(sameEntryId(w, widgetId) && w.index == widgetIndex && w.parentId == widgetParentId));
 
 	var rootElmts = getRootObjects(widgetParentId);
 	rootElmts.forEach(item => {
@@ -1347,7 +1399,7 @@ function moveWidgetModal(widgetId, widgetParentId, widgetIndex) {
 	getSimpleModal({ title: "Déplacer un widget", fields: [{ type: "move", value: getWidgetsParents() }] }, function (result) {
 		var parentId = result.moveToId;
 		if (parentId === null) { return; }
-		var widgetToMove = configData.payload.widgets.find(w => w.id == widgetId & w.index == widgetIndex & w.parentId == widgetParentId);
+		var widgetToMove = configData.payload.widgets.find(w => sameEntryId(w, widgetId) & w.index == widgetIndex & w.parentId == widgetParentId);
 		var rootElmts = getRootObjects(widgetToMove.parentId);
 		rootElmts.forEach(item => {
 			if (item.index > widgetToMove.index) {

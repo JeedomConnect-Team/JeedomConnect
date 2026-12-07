@@ -36,8 +36,123 @@ $('.eqLogicAttr[data-l1key=configuration][data-l2key=apiKey]').on('change', func
 
 });
 
+//*****
+//----  SESSIONS (multi-session): layouts of this equipment, the app shows one of them
+
+var jcSessions = { active: '', sessions: [] };
+
+function jcEscape(text) {
+    return String(text == null ? '' : text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function jcSelectedSession() {
+    return $('#jcSession-select').val() || '';
+}
+
+function jcSessionById(id) {
+    return jcSessions.sessions.find(s => s.id === id);
+}
+
+// config key of the chosen session: <apiKey> (default session) or <apiKey>-<sessionId>
+function jcSelectedConfigKey() {
+    const session = jcSessionById(jcSelectedSession());
+    return session ? session.configKey : $('.eqLogicAttr[data-l1key=configuration][data-l2key=apiKey]').value();
+}
+
+function jcSelectedSessionLabel() {
+    const session = jcSessionById(jcSelectedSession());
+    return (jcSessions.sessions.length > 1 && session) ? ' (session ' + session.name + ')' : '';
+}
+
+function jcSessionsAjax(data, success) {
+    $.post({
+        url: "plugins/JeedomConnect/core/ajax/jeedomConnect.ajax.php",
+        data: Object.assign({ eqId: $('.eqLogicAttr[data-l1key=id]').value() }, data),
+        dataType: 'json',
+        success: function (res) {
+            if (res.state != 'ok') {
+                $('#div_alert').showAlert({ message: res.result, level: 'danger' });
+                return;
+            }
+            jcSessions = res.result;
+            jcRenderSessions(data.selected);
+            if (success) success(res.result);
+        }
+    });
+}
+
+function jcRenderSessions(selected) {
+    const current = (selected !== undefined) ? selected : jcSelectedSession();
+    const select = $('#jcSession-select').empty();
+    jcSessions.sessions.forEach(s => select.append($('<option>').val(s.id).text(s.name)));
+    select.val(jcSessionById(current) ? current : '');
+    jcRefreshSessionButtons();
+}
+
+function jcRefreshSessionButtons() {
+    $('#jcSession-remove').toggle(jcSelectedSession() !== '');
+    const active = jcSessionById(jcSessions.active);
+    $('#jcSession-active').text((jcSessions.sessions.length > 1 && active) ? "Affichée dans l'application : " + active.name : '');
+}
+
+function jcLoadSessions(selected) {
+    jcSessionsAjax({ action: 'getSessions', selected: selected });
+}
+
+$('#jcSession-select').on('change', jcRefreshSessionButtons);
+
+$('#jcSession-add').on('click', function () {
+    getSimpleModal({
+        title: "Ajouter une session",
+        fields: [
+            { type: "name" },
+            {
+                title: "Contenu", type: "radios", choices: [{ id: 'jcNew_empty', name: 'Vide', selected: 'checked' }].concat(
+                    jcSessions.sessions.map(s => ({ id: 'jcNew_' + s.id, name: 'Copie de ' + jcEscape(s.name) })))
+            },
+            { type: 'description', text: "La copie reprend les menus, les widgets et leurs personnalisations." }
+        ]
+    }, function (result) {
+        const copy = result.radio && result.radio !== 'jcNew_empty';
+        jcSessionsAjax({
+            action: 'addSession', name: result.name, copy: copy ? 1 : 0,
+            from: copy ? result.radio.substring('jcNew_'.length) : ''
+        }, function (res) {
+            jcRenderSessions(res.added.id);
+            $('#div_alert').showAlert({ message: "Session ajoutée", level: 'success' });
+        });
+    });
+});
+
+$('#jcSession-rename').on('click', function () {
+    const session = jcSessionById(jcSelectedSession());
+    if (!session) return;
+    getSimpleModal({
+        title: "Renommer la session",
+        fields: [{ type: "name", value: jcEscape(session.name) }]
+    }, function (result) {
+        jcSessionsAjax({ action: 'renameSession', sessionId: session.id, name: result.name, selected: session.id });
+    });
+});
+
+$('#jcSession-remove').on('click', function () {
+    const session = jcSessionById(jcSelectedSession());
+    if (!session || session.id === '') return;
+    getSimpleModal({
+        title: "Confirmation",
+        fields: [{
+            type: "string",
+            value: "Supprimer la session <b>" + jcEscape(session.name) + "</b> (menus, widgets ajoutés et personnalisations) ?" +
+                (session.id === jcSessions.active ? "<br><br>Elle est affichée dans l'application, qui passera sur la session principale." : '')
+        }]
+    }, function () {
+        jcSessionsAjax({ action: 'removeSession', sessionId: session.id, selected: '' });
+    });
+});
+
 $("#assistant-btn").click(function () {
-    openAssistantWidgetModal($('.eqLogicAttr[data-l1key=id]').value());
+    openAssistantWidgetModal($('.eqLogicAttr[data-l1key=id]').value(), undefined, jcSelectedSession());
 
 });
 
@@ -47,7 +162,8 @@ $("#notifConfig-btn").click(function () {
 
 $('.jeedomConnect').off('click', '#export-btn').on('click', '#export-btn', function () {
 
-    var apiKeyVal = $('.eqLogicAttr[data-l1key=configuration][data-l2key=apiKey]').value();
+    // config key of the chosen session
+    var apiKeyVal = jcSelectedConfigKey();
 
     $.post({
         url: "plugins/JeedomConnect/core/ajax/jeedomConnect.ajax.php",
@@ -74,7 +190,7 @@ $('.jeedomConnect').off('click', '#export-btn').on('click', '#export-btn', funct
 
 
 $('.jeedomConnect').off('click', '#exportAll-btn').on('click', '#exportAll-btn', function () {
-    var apiKey = $('.eqLogicAttr[data-l1key=configuration][data-l2key=apiKey]').value();
+    var apiKey = jcSelectedConfigKey();
 
     $.post({
         url: "plugins/JeedomConnect/core/ajax/jeedomConnect.ajax.php",
@@ -102,67 +218,128 @@ $('.jeedomConnect').off('click', '#exportAll-btn').on('click', '#exportAll-btn',
 });
 
 $('.jeedomConnect').off('click', '#copy-btn').on('click', '#copy-btn', function () {
-    var from = $('.eqLogicAttr[data-l1key=configuration][data-l2key=apiKey]').text();
+    // source: the chosen session, copied into the session of the same name of each target equipment
+    var from = jcSelectedConfigKey();
+    var fromSession = jcSessionById(jcSelectedSession());
+    var fromLabel = fromSession ? fromSession.name : '';
 
-    allJCEquipmentsWithoutCurrent = allJCEquipments.filter(function (obj) {
-        return obj.apiKey !== from;
-    }).map(item => {
-        return {
-            id: item.apiKey,
-            name: item.name
-        };
+    $.post({
+        url: "plugins/JeedomConnect/core/ajax/jeedomConnect.ajax.php",
+        data: { 'action': 'getEquipments' },
+        dataType: 'json',
+        success: function (data) {
+            if (data.state != 'ok') {
+                $('#div_alert').showAlert({ message: data.result, level: 'danger' });
+                return;
+            }
+            allJCEquipments = data.result;
+            jcCopyConfigModal(from, fromLabel);
+        }
     });
+});
+
+function jcCopyConfigModal(from, fromLabel) {
+    var currentEqId = $('.eqLogicAttr[data-l1key=id]').value();
+    var otherEquipments = allJCEquipments.filter(eq => String(eq.eqId) !== String(currentEqId)).map(eq => ({
+        id: eq.eqId,
+        name: jcEscape(eq.name)
+    }));
     getSimpleModal({
-        title: "Recopier vers quel(s) appareil(s)",
+        title: "Copier la session " + fromLabel + " vers quel(s) appareil(s)",
         fields: [
-            { title: "Choix", type: "checkboxes", choices: allJCEquipmentsWithoutCurrent },
+            { title: "Choix", type: "checkboxes", choices: otherEquipments },
             { type: "line" },
-            { title: "Inclure les perso", type: "radios", choices: [{ id: 'yes', name: 'Oui' }, { id: 'no', name: 'Non', selected: 'checked' },] },
-            { type: 'description', text: 'Attention, lors de la recopie vous perdez la configuration présente actuelle sur les équipements "cibles"' }
+            { title: "Inclure les perso", type: "radios", choices: [{ id: 'yes', name: 'Oui', selected: 'checked' }, { id: 'no', name: 'Non' },] },
+            {
+                type: 'description', text: "La session « " + jcEscape(fromLabel) + " » est copiée sur chaque appareil choisi, dans sa session du même nom" +
+                    " (qui est remplacée, une confirmation est demandée), sinon dans une nouvelle session. Pour la dupliquer sur cet appareil, utilisez + à côté des sessions."
+            }
         ]
     }, function (result) {
         if (result.checkboxes.length === 0) {
             throw "Il faut sélectionner au moins un appareil ! ";
         }
-        $.post({
-            url: "plugins/JeedomConnect/core/ajax/jeedomConnect.ajax.php",
-            data: {
-                'action': 'copyConfig',
-                'from': from,
-                'to': result.checkboxes,
-                'withCustom': (result.radio == 'yes')
-            },
-            dataType: 'json',
-            success: function (data) {
-                if (data.state != 'ok') {
-                    $('#div_alert').showAlert({
-                        message: data.result,
-                        level: 'danger'
-                    });
-                }
-                else {
-                    $('#div_alert').showAlert({
-                        message: "C'est fait !",
-                        level: 'success'
-                    });
-                }
-            }
-        });
+        jcCopySession(from, result.checkboxes, result.radio == 'yes', false);
     });
-});
+}
+
+function jcCopySession(from, to, withCustom, confirmed) {
+    $.post({
+        url: "plugins/JeedomConnect/core/ajax/jeedomConnect.ajax.php",
+        data: {
+            'action': 'copySession',
+            'from': from,
+            'to': to,
+            'withCustom': withCustom ? 1 : 0,
+            'confirmed': confirmed ? 1 : 0
+        },
+        dataType: 'json',
+        success: function (data) {
+            if (data.state != 'ok') {
+                $('#div_alert').showAlert({ message: data.result, level: 'danger' });
+                return;
+            }
+            if (data.result.conflicts) {
+                getSimpleModal({
+                    title: "Confirmation",
+                    fields: [{
+                        type: "string",
+                        value: "Ces sessions portent déjà ce nom, leur configuration sera remplacée :<br><b>" +
+                            data.result.conflicts.map(jcEscape).join('<br>') + "</b><br><br>Continuer ?"
+                    }]
+                }, function () {
+                    jcCopySession(from, to, withCustom, true);
+                });
+                return;
+            }
+            $('#div_alert').showAlert({ message: "Copiée vers : " + data.result.copied.map(jcEscape).join(', '), level: 'success' });
+        }
+    });
+}
 
 $("#import-btn").click(function () {
     $("#import-input").click();
 });
 
+// multi-session: asks the session to import into (an existing one or a new one), then
+// calls back with its config key
+function jcChooseImportSession(callback) {
+    getSimpleModal({
+        title: "Importer dans quelle session ?",
+        fields: [
+            {
+                title: "Session", type: "radios", choices: jcSessions.sessions.map(s => ({
+                    id: 'jcImp_' + s.id, name: jcEscape(s.name), selected: s.id === jcSelectedSession() ? 'checked' : ''
+                })).concat([{ id: 'jcImp_new', name: 'Nouvelle session' }])
+            },
+            { type: "name", required: false },
+            { type: 'description', text: "Le nom ne sert que pour une nouvelle session. La configuration actuelle de la session choisie sera remplacée." }
+        ]
+    }, function (result) {
+        if (!result.radio) throw "Il faut choisir une session !";
+        if (result.radio === 'jcImp_new') {
+            if (!result.name) throw "Le nom de la nouvelle session est obligatoire";
+            jcSessionsAjax({ action: 'addSession', name: result.name, copy: 0 }, function (res) {
+                jcRenderSessions(res.added.id);
+                callback(res.added.configKey);
+            });
+            return;
+        }
+        const session = jcSessionById(result.radio.substring('jcImp_'.length));
+        $('#jcSession-select').val(session.id);
+        jcRefreshSessionButtons();
+        callback(session.configKey);
+    });
+}
+
 $("#import-input").change(function () {
-    var key = $('.eqLogicAttr[data-l1key=configuration][data-l2key=apiKey]').value();
     if ($(this).prop('files').length > 0) {
         file = $(this).prop('files')[0];
         var reader = new FileReader();
         reader.onload = (function (theFile) {
             return function (e) {
                 config = e.target.result;
+                jcChooseImportSession(function (key) {
                 $.post({
                     url: "plugins/JeedomConnect/core/ajax/jeedomConnect.ajax.php",
                     data: {
@@ -181,6 +358,7 @@ $("#import-input").change(function () {
 
                     },
 
+                });
                 });
             };
         })(file);
@@ -322,6 +500,7 @@ $('.showGeofence').off('click').on('click', function () {
 //----  GET CHANGES DONE BY THE USER TO REGEN THE QRCODE
 
 function printEqLogic(_eqLogic) {
+    jcLoadSessions('');
     $('.qrCodeImg').show();
     $('.infoRefresh').hide();
     $('.eqLogicAttr[data-l2key=qrRefresh]').prop('checked', false);

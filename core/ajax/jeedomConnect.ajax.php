@@ -176,19 +176,16 @@ try {
 					throw new Exception("Mauvais fichier de configuration importé");
 				}
 				// JCLog::debug('Starting JC_EXPORT_EQLOGIC_CONFIG import ');
+				// config key: <apiKey> (default session) or <apiKey>-<sessionId>
 				$apiKey = init('apiKey');
 
 				$configJson = $allConf['payload'];
-				/** @var JeedomConnect */
-				$eqLogic = eqLogic::byLogicalId($apiKey, 'JeedomConnect');
+				$eqLogic = JeedomConnect::byConfigKey($apiKey);
 				if (!is_object($eqLogic) or $configJson == null) {
 					throw new Exception("Pas d'équipement trouvé");
 				} else {
 					$eqLogic->saveConfig($configJson);
-					$eqLogic->setConfiguration('configVersion', $configJson->payload->configVersion);
-					$eqLogic->save(true);
-
-					$eqLogic->getConfig(true, true);
+					$eqLogic->generateNewConfigVersion('import');
 					$eqLogic->cleanCustomData();
 				}
 				break;
@@ -664,23 +661,29 @@ try {
 		$arrayNameCusto = array();
 		/** @var JeedomConnect $eqLogic */
 		foreach (JeedomConnect::getAllJCequipment() as $eqLogic) {
-			if ($eqLogic->isWidgetIncluded($myId)) {
-				JCLog::trace($myId . ' exist in [' . $eqLogic->getName() . ']');
-				$arrayName[] = $eqLogic->getName();
+			// every session; named "<equipment> (<session>)" when the equipment has several
+			$sessions = $eqLogic->getSessions();
+			foreach ($sessions as $session) {
+				$eqLogic->setSession($session['id']);
+				$name = count($sessions) > 1 ? $eqLogic->getName() . ' (' . $session['name'] . ')' : $eqLogic->getName();
+				if ($eqLogic->isWidgetIncluded($myId)) {
+					JCLog::trace($myId . ' exist in [' . $name . ']');
+					$arrayName[] = $name;
 
-				$all_widgetIds = $eqLogic->getWidgetWidgetId($myId);
-				JCLog::debug('looking for widgetIds => ' .  json_encode($all_widgetIds));
-				$custo = $eqLogic->getCustomWidget();
-				$all_custo_keys = array_keys($custo['widgets']);
-				JCLog::debug('$custo : ' .  json_encode($all_custo_keys));
-				foreach ($all_widgetIds as $search_custo_id) {
-					if (in_array($search_custo_id, $all_custo_keys) && !in_array($eqLogic->getName(), $arrayNameCusto)) {
-						JCLog::debug(' ***** ' . $search_custo_id . ' custo exist for [' . $eqLogic->getName() . ']');
-						$arrayNameCusto[$eqLogic->getName()] = 'customData::' . $eqLogic->getConfiguration('apiKey') . '::' . $search_custo_id;
+					$all_widgetIds = $eqLogic->getWidgetWidgetId($myId);
+					JCLog::debug('looking for widgetIds => ' .  json_encode($all_widgetIds));
+					$custo = $eqLogic->getCustomWidget();
+					$all_custo_keys = array_keys($custo['widgets']);
+					JCLog::debug('$custo : ' .  json_encode($all_custo_keys));
+					foreach ($all_widgetIds as $search_custo_id) {
+						if (in_array($search_custo_id, $all_custo_keys) && !in_array($name, $arrayNameCusto)) {
+							JCLog::debug(' ***** ' . $search_custo_id . ' custo exist for [' . $name . ']');
+							$arrayNameCusto[$name] = 'customData::' . $eqLogic->getConfigKey() . '::' . $search_custo_id;
+						}
 					}
+				} else {
+					JCLog::trace($myId . ' does NOT exist in [' . $name . ']');
 				}
-			} else {
-				JCLog::trace($myId . ' does NOT exist in [' . $eqLogic->getName() . ']');
 			}
 		}
 
@@ -720,31 +723,73 @@ try {
 			$apiKey = $eqLogic->getConfiguration('apiKey');
 			$name = $eqLogic->getName();
 			$eqId = $eqLogic->getId();
-			array_push($result, array('apiKey' => $apiKey, 'name' => $name, 'eqId' => $eqId));
+			// multi-session: [{id, name, configKey}], default session first
+			$sessions = array_map(function ($session) use ($eqLogic) {
+				return array('id' => $session['id'], 'name' => $session['name'], 'configKey' => $eqLogic->getConfigKey($session['id']));
+			}, $eqLogic->getSessions());
+			array_push($result, array('apiKey' => $apiKey, 'name' => $name, 'eqId' => $eqId, 'sessions' => $sessions));
 		}
 		ajax::success($result);
 	}
 
+	// multi-session: layouts of one equipment; the app shows one of them and switches itself
+	if (in_array(init('action'), array('getSessions', 'addSession', 'renameSession', 'removeSession'))) {
+		/** @var JeedomConnect $eqLogic */
+		$eqLogic = JeedomConnect::byId(init('eqId'));
+		if (!is_object($eqLogic)) {
+			throw new Exception(__('Équipement introuvable', __FILE__));
+		}
+		if (init('action') != 'getSessions' && !isConnect('admin')) {
+			throw new Exception(__('401 - Accès non autorisé', __FILE__));
+		}
+		$added = null;
+		switch (init('action')) {
+			case 'addSession':
+				// copy = 1: copy of the session 'from' ('' = default session), else empty
+				$added = $eqLogic->addSession(init('name'), init('copy', 0) == 1 ? (string) init('from', '') : null);
+				break;
+			case 'renameSession':
+				$eqLogic->renameSession((string) init('sessionId', ''), init('name'));
+				break;
+			case 'removeSession':
+				$eqLogic->removeSession((string) init('sessionId', ''));
+				break;
+		}
+		$eqLogic->setSession(null);
+		ajax::success(array(
+			'active' => $eqLogic->getSessionId(),
+			'sessions' => array_map(function ($session) use ($eqLogic) {
+				return array('id' => $session['id'], 'name' => $session['name'], 'configKey' => $eqLogic->getConfigKey($session['id']));
+			}, $eqLogic->getSessions()),
+			'added' => is_null($added) ? null : array('id' => $added['id'], 'configKey' => $eqLogic->getConfigKey($added['id'])),
+		));
+	}
+
+	// multi-session: copies a session to other equipments (see JeedomConnect::copySessionTo)
+	if (init('action') == 'copySession') {
+		$to = init('to', array());
+		ajax::success(JeedomConnect::copySessionTo(init('from'), is_array($to) ? $to : array(), init('withCustom', 0) == 1, init('confirmed', 0) == 1));
+	}
+
 	if (init('action') == 'copyConfig') {
-		$copy = JeedomConnectUtils::copyConfig(init('from'), init('to', array()), init('withCustom', false), false);
+		// the desktop used to post true / false as strings ('false' is truthy in PHP)
+		$copy = JeedomConnectUtils::copyConfig(init('from'), init('to', array()), filter_var(init('withCustom', false), FILTER_VALIDATE_BOOLEAN), false);
 		ajax::success($copy);
 	}
 
+	// 'apiKey' = config key: <apiKey> (default session) or <apiKey>-<sessionId>
 	if (init('action') == 'saveConfig') {
 		$config = init('config');
 		$apiKey = init('apiKey');
 
 		$configJson = json_decode($config);
-		/** @var JeedomConnect $eqLogic */
-		$eqLogic = eqLogic::byLogicalId($apiKey, 'JeedomConnect');
+		$eqLogic = JeedomConnect::byConfigKey($apiKey);
 		if (!is_object($eqLogic) or $configJson == null) {
 			ajax::error('Erreur');
 		} else {
 			$eqLogic->saveConfig($configJson);
-			$eqLogic->setConfiguration('configVersion', $configJson->payload->configVersion);
-			$eqLogic->save(true);
-
-			$eqLogic->getConfig(true, true);
+			// version above every session's (the editor only added 1 to its own)
+			$eqLogic->generateNewConfigVersion('desktop');
 			$eqLogic->cleanCustomData();
 			ajax::success();
 		}
@@ -752,8 +797,7 @@ try {
 
 	if (init('action') == 'getConfig') {
 		$apiKey = init('apiKey');
-		/** @var JeedomConnect $eqLogic */
-		$eqLogic = eqLogic::byLogicalId($apiKey, 'JeedomConnect');
+		$eqLogic = JeedomConnect::byConfigKey($apiKey);
 		$allConfig = (init('all') !== null) && init('all');
 		$saveGenerated = (init('all') !== null) && init('all');
 		if (!is_object($eqLogic)) {
@@ -1164,6 +1208,9 @@ try {
 			JeedomConnect::copyBackupConfig($currentApiKey, $newApiKey);
 			JeedomConnectWidget::copyCustomData($currentApiKey, array($newApiKey), true);
 			JeedomConnect::copyConfig($currentApiKey, array($newApiKey));
+			foreach ($eqLogic->getSessions() as $session) {
+				if ($session['id'] !== '') JeedomConnect::copyConfig($currentApiKey . '-' . $session['id'], array($newApiKey . '-' . $session['id']));
+			}
 			JeedomConnect::removeAllData($currentApiKey);
 
 			// add new apikey in conf => used during ping and/or connection

@@ -670,6 +670,18 @@ class JeedomConnectUtils {
         return in_array($extension, array('avi', 'mpeg', 'mpg', 'mkv', 'mp4', 'mpe'));
     }
 
+    /**
+     * Identifier of the equipment that can be shared with the app without revealing its api key.
+     * Multi-Jeedom: a phone signed in to several Jeedoms (or several equipments of one Jeedom) finds
+     * with it which of them a notification comes from. Also sent in WELCOME (sourceId).
+     *
+     * @param JeedomConnect $eqLogic
+     * @return string 16 hex characters, the same for a given api key
+     */
+    public static function getSourceId($eqLogic) {
+        return substr(hash('sha256', 'jc-source|' . $eqLogic->getConfiguration('apiKey')), 0, 16);
+    }
+
     public static function getNotifData($data, $eqLogic) {
         // title and body
         if (($data['payload']['title'] == '' && $data['payload']['message'] == '') ||
@@ -832,7 +844,9 @@ class JeedomConnectUtils {
                 "actions" => $data['payload']["category"][0]["actions"],
                 "notificationId" => $data['payload']["id"],
                 "otherAskCmdId" => $data['payload']["otherAskCmdId"],
-                "options" => $data['payload']["options"]
+                "options" => $data['payload']["options"],
+                // multi-Jeedom: the app answers / opens the page on the Jeedom the notification comes from
+                "jcSource" => $data['payload']["jcSource"] ?? null
             ))
         );
 
@@ -1429,11 +1443,13 @@ class JeedomConnectUtils {
      */
     public static function copyConfig($from, $toArray  = array(), $withCustom = false, $throwException = true) {
 
-        $copy = JeedomConnect::copyConfig($from, $toArray);
-
+        // $from / $toArray: config keys (<apiKey> = default session, <apiKey>-<sessionId>)
+        $copy = true;
         if ($withCustom) {
-            $copy &= JeedomConnectWidget::copyCustomData($from, $toArray);
+            $copy = JeedomConnectWidget::copyCustomData($from, $toArray, false, true);
         }
+
+        $copy = JeedomConnect::copyConfig($from, $toArray) && $copy;
 
         if (!$copy && $throwException) {
             throw new Exception("Issue while copying the config");

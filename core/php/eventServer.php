@@ -50,7 +50,8 @@ try {
   JCLog::debug("[SSE] eventServer init client #" . $id);
 
 
-  $config = $eqLogic->getGeneratedConfigFile();
+  // the session shown, or the widgets of an external connection (multi-Jeedom)
+  $config = apiHelper::getPhoneConfig($eqLogic);
   $lastReadTimestamp = time();
   $lastHistoricReadTimestamp = time();
   $step = 0;

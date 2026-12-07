@@ -18,7 +18,7 @@ class JeedomConnectDeviceControl {
 
         $devices = array();
 
-        $widgetsAll = $eqLogic->getGeneratedConfigFile()['payload']['widgets'];
+        $widgetsAll = $eqLogic->getGeneratedConfigFile(false, '')['payload']['widgets'];
         $widgets = array();
         $idList = array();
         foreach ($widgetsAll as $widget) {
@@ -89,6 +89,8 @@ class JeedomConnectDeviceControl {
      * @return void
      */
     public static function getDeviceConfig($widget, $cmdData) {
+        // widget of another Jeedom (multi-Jeedom): only shown by the app
+        if (JeedomConnect::isRemoteWidget($widget)) return null;
         JCLog::trace('checking device config for widget ' . json_encode($widget));
 
         try {
@@ -380,7 +382,7 @@ class JeedomConnectDeviceControl {
      * @return void
      */
     public static function getInfoCmdIdsFromControls($eqLogic, $activeControlIds) {
-        $widgetsAll = $eqLogic->getGeneratedConfigFile()['payload']['widgets'];
+        $widgetsAll = $eqLogic->getGeneratedConfigFile(false, '')['payload']['widgets'];
         $res = array();
         foreach ($widgetsAll as $widget) {
             if (in_array($widget['id'], $activeControlIds)) {

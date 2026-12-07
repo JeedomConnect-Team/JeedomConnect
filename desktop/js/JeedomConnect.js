@@ -1265,10 +1265,11 @@ $(".btnAssistant").click(function (event) {
   openAssistantWidgetModal(id, event);
 });
 
-function openAssistantWidgetModal(id, event) {
+// sessionId: session (layout) to edit, default session if omitted
+function openAssistantWidgetModal(id, event, sessionId) {
   if (event !== undefined) event.stopPropagation();
   $('#md_modal').dialog({ title: "{{Configuration de l'équipement}}" });
-  $('#md_modal').load('index.php?v=d&plugin=JeedomConnect&modal=assistant.JeedomConnect&eqLogicId=' + id).dialog('open');
+  $('#md_modal').load('index.php?v=d&plugin=JeedomConnect&modal=assistant.JeedomConnect&eqLogicId=' + id + '&sessionId=' + encodeURIComponent(sessionId || '')).dialog('open');
 }
 
 

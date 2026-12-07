@@ -11,8 +11,11 @@
  */
 class JeedomConnectCar {
 
-    /** Widget types never shown in the car (video/images are not allowed by Android Auto & CarPlay) */
-    private static $_excludedTypes = array('camera');
+    /**
+     * Widget types never shown in the car (video/images are not allowed by Android Auto & CarPlay;
+     * remote = widget of another Jeedom, multi-Jeedom, only shown by the app)
+     */
+    private static $_excludedTypes = array('camera', 'remote');
 
     /**
      * Car configuration, used by the app settings screen
@@ -165,7 +168,7 @@ class JeedomConnectCar {
         foreach (self::getWidgets($eqLogic) as $widget) {
             $widgets[strval($widget['id'])] = $widget;
         }
-        $allWidgets = $eqLogic->getGeneratedConfigFile()['payload']['widgets'] ?? array();
+        $allWidgets = $eqLogic->getGeneratedConfigFile(false, '')['payload']['widgets'] ?? array();
 
         $ids = array();
         $members = array();
@@ -483,7 +486,7 @@ class JeedomConnectCar {
      * Favorites placed in no (enabled) menu go to "other".
      */
     private static function getMenuGroups($eqLogic, $devices) {
-        $payload = $eqLogic->getGeneratedConfigFile()['payload'] ?? array();
+        $payload = $eqLogic->getGeneratedConfigFile(false, '')['payload'] ?? array();
         $deviceIds = array_map('strval', array_column($devices, 'id'));
 
         $widgetGroupParents = array();
@@ -577,7 +580,7 @@ class JeedomConnectCar {
      * @return array
      */
     private static function getWidgets($eqLogic) {
-        $conf = $eqLogic->getGeneratedConfigFile();
+        $conf = $eqLogic->getGeneratedConfigFile(false, '');
         $widgetsAll = $conf['payload']['widgets'] ?? array();
 
         $widgets = array();

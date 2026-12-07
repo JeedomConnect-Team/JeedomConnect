@@ -113,8 +113,63 @@ class apiHelper {
           break;
 
         case 'GET_CONFIG':
-          $config = JeedomConnectUtils::addTypeInPayload($eqLogic->getGeneratedConfigFile(), 'SET_CONFIG');
+          $config = JeedomConnectUtils::addTypeInPayload(self::getPhoneConfig($eqLogic), 'SET_CONFIG');
           return $config;
+          break;
+
+        // multi-Jeedom: widgets of this Jeedom shown in a session of another Jeedom
+        // multi-Jeedom phase 3: commands of this Jeedom used in conditions of another Jeedom's layout
+        case 'SET_WATCH_CMDS':
+          $ids = $eqLogic->setWatchCmds($param['cmds'] ?? array());
+          // not SET_CMD_INFO: the app replaces every value with that one, this one adds them
+          return JeedomConnectUtils::addTypeInPayload(JeedomConnectUtils::getCmdInfoDataIds($ids, false), 'WATCH_CMDS_INFO');
+          break;
+
+        case 'SET_EXTERNAL_WIDGETS':
+          $eqLogic->setExternalWidgets($param['widgets'] ?? array());
+          if ($eqLogic->isExternalMode()) {
+            // answered like a config change seen by GET_EVENTS (the websocket daemon keeps its version)
+            return array('type' => 'CONFIG_AND_INFOS', 'payload' => array(
+              'config' => self::getPhoneConfig($eqLogic),
+              'infos' => self::getAllInformations($eqLogic, false)
+            ));
+          }
+          return JeedomConnectUtils::addTypeInPayload(array(
+            'widgets' => $eqLogic->getExternalWidgetIds(),
+            'version' => $eqLogic->getExternalVersion()
+          ), 'SET_EXTERNAL_WIDGETS');
+          break;
+
+        // multi-session: the phone shows one session (layout) of its equipment at a time
+        case 'GET_SESSIONS':
+          return JeedomConnectUtils::addTypeInPayload(self::getSessionsPayload($eqLogic), 'SET_SESSIONS');
+          break;
+
+        case 'SET_SESSION':
+          // answered like a config change seen by GET_EVENTS (the websocket daemon keeps its version)
+          $eqLogic->setActiveSession($param['session'] ?? '');
+          return array('type' => 'CONFIG_AND_INFOS', 'payload' => array(
+            'config' => $eqLogic->getGeneratedConfigFile(),
+            'infos' => self::getAllInformations($eqLogic, false)
+          ));
+          break;
+
+        case 'ADD_SESSION':
+          if (!$eqLogic->getUserProfile(true)) return self::raiseException('Vous devez être admin pour gérer les sessions');
+          $eqLogic->addSession($param['name'] ?? '', $param['from'] ?? null);
+          return JeedomConnectUtils::addTypeInPayload(self::getSessionsPayload($eqLogic), 'SET_SESSIONS');
+          break;
+
+        case 'RENAME_SESSION':
+          if (!$eqLogic->getUserProfile(true)) return self::raiseException('Vous devez être admin pour gérer les sessions');
+          $eqLogic->renameSession($param['session'] ?? null, $param['name'] ?? '');
+          return JeedomConnectUtils::addTypeInPayload(self::getSessionsPayload($eqLogic), 'SET_SESSIONS');
+          break;
+
+        case 'REMOVE_SESSION':
+          if (!$eqLogic->getUserProfile(true)) return self::raiseException('Vous devez être admin pour gérer les sessions');
+          $eqLogic->removeSession($param['session'] ?? null);
+          return JeedomConnectUtils::addTypeInPayload(self::getSessionsPayload($eqLogic), 'SET_SESSIONS');
           break;
 
         case 'GET_PWD':
@@ -127,24 +182,24 @@ class apiHelper {
           break;
 
         case 'GET_CMD_INFO':
-          $result = self::getCmdInfoData($eqLogic->getGeneratedConfigFile());
+          $result = self::getCmdInfoData(self::getPhoneConfig($eqLogic));
           return $result;
           break;
 
         case 'GET_OBJ_INFO':
-          $result = self::getObjectData($eqLogic->getGeneratedConfigFile());
+          $result = self::getObjectData(self::getPhoneConfig($eqLogic));
           return $result;
           break;
 
         case 'GET_SC_INFO':
-          $result = self::getScenarioData($eqLogic->getGeneratedConfigFile());
+          $result = self::getScenarioData(self::getPhoneConfig($eqLogic));
           return $result;
           break;
 
         case 'GET_ALL_SC':
           $eqLogic->setConfiguration('scAll', 1);
           $eqLogic->save(true);
-          $result = self::getScenarioData($eqLogic->getGeneratedConfigFile(), true);
+          $result = self::getScenarioData(self::getPhoneConfig($eqLogic), true);
           return $result;
           break;
 
@@ -714,6 +769,27 @@ class apiHelper {
   }
 
   // GENERIC FUNCTIONS
+  /**
+   * @param JeedomConnect $eqLogic
+   */
+  private static function getSessionsPayload($eqLogic) {
+    return array('session' => $eqLogic->getSessionId(), 'sessions' => $eqLogic->getSessionsForApp());
+  }
+
+  /**
+   * Config the phone's connection works on: the session it shows, or for an external connection
+   * (multi-Jeedom, CONNECT {external: true}) the widgets of this Jeedom it shows in a session of
+   * another Jeedom. Commands, scenarios and events follow it.
+   * @param JeedomConnect $eqLogic
+   */
+  public static function getPhoneConfig($eqLogic) {
+    $config = $eqLogic->isExternalMode() ? $eqLogic->getExternalConfig() : $eqLogic->getGeneratedConfigFile();
+    // multi-Jeedom phase 3: followed like the layout's commands (getInfoCmdList), read at each call
+    $watch = $eqLogic->getWatchCmds();
+    if (count($watch) > 0) $config['payload']['watchCmds'] = $watch;
+    return $config;
+  }
+
   public static function getAllInformations($eqLogic, $withType = true) {
     $returnType = 'SET_INFO';
 
@@ -721,7 +797,7 @@ class apiHelper {
       throw new Exception('No equipment found');
     }
 
-    $config = $eqLogic->getGeneratedConfigFile();
+    $config = self::getPhoneConfig($eqLogic);
     $payload =  array(
       'cmdInfo' => self::getCmdInfoData($config, false),
       'scInfo' => self::getScenarioData($config, false, false),
@@ -918,7 +994,17 @@ class apiHelper {
       return $testConnection;
     }
 
-    $config = $eqLogic->getGeneratedConfigFile();
+    // multi-Jeedom: the phone uses this Jeedom as the one it shows, or only for the widgets of this
+    // Jeedom it shows in a session of another Jeedom (external connection, see getPhoneConfig)
+    $external = !empty($param['external']);
+    $eqLogic->setExternalMode($external);
+
+    // multi-session: the session the phone shows, sent again at each connection
+    if (!$external && isset($param['session']) && is_string($param['session']) && $eqLogic->hasSession($param['session'])) {
+      $eqLogic->setActiveSession($param['session']);
+    }
+
+    $config = self::getPhoneConfig($eqLogic);
 
     //check config content
     if (is_null($config)) {
@@ -974,13 +1060,15 @@ class apiHelper {
   private static function getWelcomeMsg($eqLogic, $userConnected, $pluginVersion, $withType = true) {
     $returnType = 'WELCOME';
 
-    $config = $eqLogic->getGeneratedConfigFile();
+    $config = self::getPhoneConfig($eqLogic);
     $notifsConfig =  $eqLogic->getNotifs();
 
     $payload = array(
       'pluginVersion' => $pluginVersion,
       'jeedomName' => config::byKey('name'),
       'serverId' => config::byKey('register::id'),
+      // multi-Jeedom: identifies this equipment in the notifications (jcSource), see getSourceId
+      'sourceId' => JeedomConnectUtils::getSourceId($eqLogic),
       'eqName' => $eqLogic->getName(),
       'useWs' => $eqLogic->getConfiguration('useWs', 0),
       'polling' => $eqLogic->getConfiguration('polling', 0),
@@ -989,7 +1077,13 @@ class apiHelper {
       'userName' => $userConnected->getLogin(),
       'userProfil' => $userConnected->getProfils(),
       'userImgPath' => config::byKey('userImgPath',   'JeedomConnect'),
-      'configVersion' => $eqLogic->getConfiguration('configVersion'),
+      'configVersion' => $eqLogic->getConfigVersion(),
+      'session' => $eqLogic->getSessionId(),
+      'sessions' => $eqLogic->getSessionsForApp(),
+      // multi-Jeedom: external connection (config = external widgets only)
+      'external' => $eqLogic->isExternalMode(),
+      // multi-Jeedom phase 3: SET_WATCH_CMDS supported (commands of conditions of another Jeedom)
+      'watchCmds' => true,
       'notifsVersion' => $notifsConfig['idCounter'],
       'scenariosEnabled' => $eqLogic->getConfiguration('scenariosEnabled') == '1',
       'webviewEnabled' => $eqLogic->getConfiguration('webviewEnabled') == '1',
@@ -1194,6 +1288,11 @@ class apiHelper {
           }
         }
       }
+    }
+
+    // multi-Jeedom phase 3: commands used in conditions of another Jeedom's layout (getPhoneConfig)
+    foreach ($config['payload']['watchCmds'] ?? array() as $id) {
+      array_push($return, (string) $id);
     }
 
     return array_unique($return);
@@ -1486,11 +1585,11 @@ class apiHelper {
    * @param string $prevConfig
    */
   public static function lookForNewConfig($eqLogic, $prevConfig) {
-    $configVersion = $eqLogic->getConfiguration('configVersion');
+    $configVersion = $eqLogic->isExternalMode() ? $eqLogic->getExternalVersion() : $eqLogic->getConfigVersion();
     // JCLog::debug("apiHelper : Look for new config, compare " . $configVersion . " and " . $prevConfig);
     if ($configVersion != $prevConfig) {
       // JCLog::debug("apiHelper : New configuration");
-      return $eqLogic->getGeneratedConfigFile();
+      return self::getPhoneConfig($eqLogic);
     }
     return false;
   }
@@ -1822,11 +1921,28 @@ class apiHelper {
 
     $curIndex = $index + 1;
     foreach ($widgets as $widget) {
-      $newWidget = array(
-        'index' => $curIndex,
-        'widgetId' => $curConfig['idCounter'],
-        'id' => $widget['id']
-      );
+      if (isset($widget['remote'])) {
+        // multi-Jeedom: widget of another Jeedom (see JeedomConnect::isRemoteWidget)
+        $remote = JeedomConnect::sanitizeRemoteRef($widget['remote']);
+        if (is_null($remote)) {
+          JCLog::warning('ADD_WIDGETS - invalid reference to a widget of another Jeedom : ' . json_encode($widget['remote']));
+          continue;
+        }
+        $newWidget = array(
+          'index' => $curIndex,
+          'widgetId' => $curConfig['idCounter'],
+          'id' => null,
+          'type' => JeedomConnect::REMOTE_WIDGET_TYPE,
+          'name' => $remote['name'],
+          'remote' => $remote
+        );
+      } else {
+        $newWidget = array(
+          'index' => $curIndex,
+          'widgetId' => $curConfig['idCounter'],
+          'id' => $widget['id']
+        );
+      }
       if (!is_null($parentId)) {
         $newWidget['parentId'] = $parentId;
       }
@@ -1951,7 +2067,7 @@ class apiHelper {
    * @param JeedomConnect $eqLogic
    */
   private static function setCustomWidgetList($eqLogic, $customWidgetList) {
-    $apiKey = $eqLogic->getConfiguration('apiKey');
+    $apiKey = $eqLogic->getConfigKey();
     foreach ($customWidgetList as $customWidget) {
       if (!key_exists('widgetId', $customWidget)) {
         JCLog::warning('no widgetId found - skip - ' . json_encode($customWidget));
@@ -2422,6 +2538,24 @@ class apiHelper {
         $type = 'widgets';
         $id = 'widgetId';
       }
+      if (JeedomConnect::isRemoteWidget($element)) {
+        // multi-Jeedom: widget of another Jeedom, the entry is stored as sent once checked
+        $remote = JeedomConnect::sanitizeRemoteRef($element['remote'] ?? null);
+        if (is_null($remote)) {
+          JCLog::warning('SET_PAGE_DATA - invalid reference to a widget of another Jeedom : ' . json_encode($element));
+          continue;
+        }
+        $entry = array(
+          'index' => intval($element['index']),
+          'widgetId' => intval($element['widgetId']),
+          'id' => null,
+          'type' => JeedomConnect::REMOTE_WIDGET_TYPE,
+          'name' => $remote['name'],
+          'remote' => $remote
+        );
+        if (isset($element['parentId'])) $entry['parentId'] = $element['parentId'];
+        $element = $entry;
+      }
       $oldWidgetIndex = array_search($element[$id], array_column($curConfig['payload'][$type], $id));
       if ($element['index'] < 0) {
         if ($oldWidgetIndex !== false) {
@@ -2491,7 +2625,7 @@ class apiHelper {
    */
   public static function getEventsFull($eqLogic, $lastReadTimestamp, $lastHistoricReadTimestamp) {
 
-    $config = $eqLogic->getGeneratedConfigFile();
+    $config = self::getPhoneConfig($eqLogic);
 
     $events = event::changes($lastReadTimestamp);
 
