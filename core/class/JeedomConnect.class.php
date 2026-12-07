@@ -20,6 +20,7 @@
 
 require_once dirname(__FILE__) . '/../../../../core/php/core.inc.php';
 require_once dirname(__FILE__) . '/JeedomConnectWidget.class.php';
+require_once dirname(__FILE__) . '/JeedomConnectWidgetLink.class.php';
 require_once dirname(__FILE__) . '/JeedomConnectActions.class.php';
 require_once dirname(__FILE__) . '/JeedomConnectUtils.class.php';
 require_once dirname(__FILE__) . '/JeedomConnectLogs.class.php';
@@ -182,6 +183,25 @@ class JeedomConnect extends eqLogic {
 	);
 
 	/*     * ***********************Methode static*************************** */
+
+	/**
+	 * Core extension point (cmd / eqLogic / scenario ::getUsedBy): lists the
+	 * Jeedom Connect widgets using that element in the core's "used by" lists
+	 * (command configuration, equipment removal, link graph).
+	 *
+	 * @param string $_type 'cmd', 'eqLogic' or 'scenario'
+	 * @param int $_id
+	 * @return JeedomConnectWidgetLink[]
+	 */
+	public static function customUsedBy($_type, $_id) {
+		try {
+			return JeedomConnectWidgetLink::searchByUse($_type, $_id);
+		} catch (Throwable $e) {
+			// never break the core page asking
+			JCLog::warning('customUsedBy ' . $_type . ' ' . $_id . ' - ' . $e->getMessage());
+			return array();
+		}
+	}
 
 	public static function cronDaily() {
 		// Identifiants TURN propres à go2rtc (25 h) : renouvelés chaque nuit.
@@ -2559,6 +2579,34 @@ class JeedomConnect extends eqLogic {
 		/** @var JeedomConnect $eqLogic */
 		foreach (JeedomConnect::getAllJCequipment() as $eqLogic) {
 			$eqLogic->checkEqAndUpdateConfig($widgetId);
+		}
+	}
+
+	/**
+	 * checkAllEquimentsAndUpdateConfig for several widgets changed at once
+	 * (command replacement): one new configuration version per equipment /
+	 * session showing any of them, not one per widget.
+	 *
+	 * @param array $widgetIds
+	 */
+	public static function checkAllEquimentsAndUpdateConfigs($widgetIds) {
+		$ids = array_map('intval', $widgetIds);
+		/** @var JeedomConnect $eqLogic */
+		foreach (JeedomConnect::getAllJCequipment() as $eqLogic) {
+			$eqLogic->forEachSession(function ($eq) use ($ids) {
+				$conf = $eq->getGeneratedConfigFile();
+				if (!$conf) return;
+				foreach ($conf['payload']['widgets'] as $widget) {
+					if (in_array(intval($widget['id']), $ids, true)) {
+						$eq->generateNewConfigVersion('widgets');
+						return;
+					}
+				}
+			});
+			$external = $eqLogic->getExternalWidgetIds();
+			if (count(array_intersect($ids, $external)) > 0) {
+				$eqLogic->saveExternalWidgets($external);
+			}
 		}
 	}
 

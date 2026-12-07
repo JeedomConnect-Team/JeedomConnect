@@ -248,6 +248,12 @@ $jsClickCommunityPost = 'createCommunityPostJC';
 							<span style="color:var(--txt-color)">{{Synthèse des équipments JC}}</span>
 						</div>
 
+						<div class="cursor eqLogicAction logoSecondary" data-action="showReplaceCmds" style="color:rgb(27,161,242);">
+							<i class="fas fa-exchange-alt"></i>
+							<br>
+							<span style="color:var(--txt-color)">{{Remplacer des commandes}}</span>
+						</div>
+
 						<!--
 						Start Generic Types
 						HACK Remove when gentype config in plugin is not needed anymore

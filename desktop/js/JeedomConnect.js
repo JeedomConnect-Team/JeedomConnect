@@ -851,6 +851,12 @@ $('.eqLogicAction[data-action=showEquipmentSummary]').off('click').on('click', f
   $('#equipmentSummaryModal').load('index.php?v=d&plugin=JeedomConnect&modal=assistant.equipmentSummary.JeedomConnect').dialog('open');
 })
 
+// replace commands in every widget (the core's "Replace" tool doesn't see them)
+$('.eqLogicAction[data-action=showReplaceCmds]').off('click').on('click', function () {
+  $('#md_modal').dialog({ title: "{{Remplacer des commandes dans les widgets}}" });
+  $('#md_modal').load('index.php?v=d&plugin=JeedomConnect&modal=replaceCmds.JeedomConnect').dialog('open');
+})
+
 $('.eqLogicAction[data-action=showNotifAll]').off('click').on('click', function () {
   $('body').append('<div id="notifAllModal"></div>');
   $('#notifAllModal').dialog({
@@ -1457,8 +1463,31 @@ $(document).ready(
     if ($('.jcInSearch[data-type=widget]').val() != '') {
       $('.jcInSearch[data-type=widget]').keyup();
     }
+
+    openWidgetFromUrl();
   }
 );
+
+// Links of the core's "used by" lists (JeedomConnectWidgetLink): ...&jcWidgetId=<id>
+// opens that widget. The parameter is dropped from the address at once, so
+// that the reloads done after a save don't open it again.
+function openWidgetFromUrl() {
+  var url = new URL(window.location.href);
+  var widgetId = url.searchParams.get('jcWidgetId');
+  if (widgetId == null) return;
+
+  url.searchParams.delete('jcWidgetId');
+  window.history.replaceState(window.history.state, '', url.toString());
+
+  var card = $('.widgetDisplayCard, .componentDisplayCard').filter(function () {
+    return $(this).attr('data-widget_id') == widgetId;
+  }).first();
+  if (card.length == 0) {
+    $('#div_alert').showAlert({ message: '{{Widget introuvable :}} ' + widgetId, level: 'warning' });
+    return;
+  }
+  card.trigger('click');
+}
 
 
 updateWidgetCount();

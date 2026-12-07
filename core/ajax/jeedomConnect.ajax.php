@@ -836,6 +836,27 @@ try {
 		}
 	}
 
+	// command replacement in the widgets (desktop/modal/replaceCmds.JeedomConnect.php)
+	if (init('action') == 'replaceCmdsMissing') {
+		ajax::success(JeedomConnectWidgetLink::getMissingCmds());
+	}
+
+	if (init('action') == 'replaceCmdsMatch') {
+		ajax::success(JeedomConnectWidgetLink::matchEqLogicCmds(init('sourceId'), init('targetId')));
+	}
+
+	if (init('action') == 'replaceCmdsPreview' || init('action') == 'replaceCmdsApply') {
+		$map = json_decode(init('replaces', '{}'), true);
+		if (!is_array($map)) {
+			throw new Exception(__('Liste de remplacements invalide', __FILE__));
+		}
+		if (init('action') == 'replaceCmdsPreview') {
+			ajax::success(JeedomConnectWidgetLink::previewReplaceCmds($map));
+		}
+		unautorizedInDemo();
+		ajax::success(JeedomConnectWidgetLink::replaceCmds($map));
+	}
+
 	// car configuration (desktop/modal/car.JeedomConnect.php), same as the app's Preferences -> Car
 	if (in_array(init('action'), array('getCarConfig', 'setCarFavorites', 'setCarNavigation'))) {
 		/** @var JeedomConnect $eqLogic */
