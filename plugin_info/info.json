@@ -9,7 +9,7 @@
 	"category": "communication",
 	"documentation_beta": "https://jeedomconnect-team.github.io/jc-doc/docs/documentation/intro",
 	"documentation": "https://jeedomconnect-team.github.io/jc-doc/docs/documentation/intro",
-	"changelog_beta": "https://jeedomconnect-team.github.io/jc-doc/docs/changelog/beta",
+	"changelog_beta": "https://jeedomconnect-team.github.io/jc-doc/docs/changelog/stable",
 	"changelog": "https://jeedomconnect-team.github.io/jc-doc/docs/changelog/stable",
 	"link": {
 		"forum": "https://community.jeedom.com/tag/plugin-jeedomconnect",
