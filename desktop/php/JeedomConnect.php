@@ -248,6 +248,12 @@ $jsClickCommunityPost = 'createCommunityPostJC';
 							<span style="color:var(--txt-color)">{{Synthèse des équipments JC}}</span>
 						</div>
 
+						<div class="cursor eqLogicAction logoSecondary" data-action="showReplaceCmds" style="color:rgb(27,161,242);">
+							<i class="fas fa-exchange-alt"></i>
+							<br>
+							<span style="color:var(--txt-color)">{{Remplacer des commandes}}</span>
+						</div>
+
 						<!--
 						Start Generic Types
 						HACK Remove when gentype config in plugin is not needed anymore
@@ -309,15 +315,6 @@ $jsClickCommunityPost = 'createCommunityPostJC';
 		</div>
 
 
-		<?php
-		if (JeedomConnectUtils::checkAppVsPluginVersion()) {
-		?>
-			<div class="alert alert-danger" style="text-align:center;">
-				<i class="fas fa-skull-crossbones"></i>&nbsp;&nbsp;&nbsp;&nbsp;{{Attention non alignement entre la version de votre plugin et au moins l'un de vos équipement !}}&nbsp;&nbsp;&nbsp;&nbsp;<i class="fas fa-skull-crossbones"></i>
-			</div>
-		<?php
-		}
-		?>
 
 		<!--   PANEL DES EQUIPEMENTS  -->
 		<legend style="margin-top:10px"><i class="fas fa-mobile-alt fa-lg"></i> {{Mes appareils}}</legend>
@@ -582,6 +579,21 @@ $jsClickCommunityPost = 'createCommunityPostJC';
 							</div>
 
 							<div class="form-group">
+								<label class="col-sm-3 control-label">{{Sessions}}
+									<sup>
+										<i class="fas fa-question-circle floatright" style="color: var(--al-info-color) !important;" title="{{Plusieurs mises en page (menus, widgets...) pour cet appareil. L'application en affiche une et permet d'en changer.<br>L'assistant, l'export, l'import et la copie ci-dessous agissent sur la session choisie ici.<br>Android Auto, CarPlay et les contrôles d'appareils utilisent toujours la session principale.}}"></i>
+									</sup>
+								</label>
+								<div class="col-sm-7" style="display:inline-flex;align-items:center;">
+									<select class="form-control" id="jcSession-select" style="width:250px;margin-right:5px;"></select>
+									<a class="btn btn-success btn-sm" id="jcSession-add" title="{{Ajouter une session}}"><i class="fas fa-plus-circle"></i></a>
+									<a class="btn btn-default btn-sm" id="jcSession-rename" title="{{Renommer la session}}" style="margin-left:3px;"><i class="fas fa-pencil-alt"></i></a>
+									<a class="btn btn-danger btn-sm" id="jcSession-remove" title="{{Supprimer la session}}" style="margin-left:3px;"><i class="fas fa-trash"></i></a>
+									<span id="jcSession-active" style="margin-left:10px;font-style:italic;"></span>
+								</div>
+							</div>
+
+							<div class="form-group">
 								<label class="col-sm-3 control-label">{{Assistant}}</label>
 								<div class="col-sm-7">
 									<a class="btn btn-success" id="assistant-btn"><i class="fa fa-wrench"></i> {{Configurer l'appareil}}
@@ -615,6 +627,18 @@ $jsClickCommunityPost = 'createCommunityPostJC';
 								<label class="col-sm-3 control-label">{{Notifications}}</label>
 								<div class="col-sm-7">
 									<a class="btn btn-success" id="notifConfig-btn"><i class="fa fa-wrench"></i> {{Configurer}}
+									</a>
+								</div>
+							</div>
+
+							<div class="form-group">
+								<label class="col-sm-3 control-label">{{Voiture}}
+									<sup>
+										<i class="fas fa-question-circle floatright" style="color: var(--al-info-color) !important;" title="{{Favoris et navigation affichés dans Android Auto, CarPlay et sur les voitures avec Android intégré}}"></i>
+									</sup>
+								</label>
+								<div class="col-sm-7">
+									<a class="btn btn-success" id="carConfig-btn"><i class="fas fa-car"></i> {{Configurer}}
 									</a>
 								</div>
 							</div>

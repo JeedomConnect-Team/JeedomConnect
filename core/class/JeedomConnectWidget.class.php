@@ -239,7 +239,7 @@ class JeedomConnectWidget extends config {
 	// Champs dont la modification justifie de rappeler l'API go2rtc (voir
 	// saveConfig()) - tout le reste (nom, sous-titre, ratio, refreshInterval
 	// du snapshot...) n'a aucun effet sur l'enregistrement du flux WebRTC.
-	private static $_go2rtcRelevantKeys = array('webrtcEnabled', 'streamUrl', 'streamUrlInfo', 'username', 'password', 'go2rtcTalkUrl', 'twoWayAudio');
+	private static $_go2rtcRelevantKeys = array('webrtcEnabled', 'streamUrl', 'streamUrlInfo', 'username', 'password', 'go2rtcTalkUrl', 'twoWayAudio', 'twoWayStreamUrl');
 
 	private static function go2rtcRegistrationNeeded($previousConf, $conf) {
 		if ($previousConf === null) {
@@ -432,6 +432,14 @@ class JeedomConnectWidget extends config {
 			}
 		}
 
+		if (($conf['type'] ?? '') == 'camera') {
+			unset($conf['go2rtcTalkUrl']);
+			$talkSource = trim($conf['twoWayStreamUrl'] ?? '');
+			if (!empty($conf['twoWayAudio']) && $talkSource !== '') {
+				$conf['go2rtcTalkUrl'] = $talkSource;
+			}
+		}
+
 		JCLog::debug('saveConfiguration details received for id : ' . $widgetId . $cpl . ' - conf : ' . json_encode($conf));
 		try {
 			config::save('widget::' . $widgetId, $conf, self::$_plugin_id);
@@ -502,7 +510,9 @@ class JeedomConnectWidget extends config {
 		foreach (JeedomConnect::getAllJCequipment() as $eqLogic) {
 			$apiKey = $eqLogic->getConfiguration('apiKey');
 			if ($apiKey !=  '') {
-				$eqLogic->removeWidgetConf($arrayIdToRemove);
+				$eqLogic->forEachSession(function ($eq) use ($arrayIdToRemove) {
+					$eq->removeWidgetConf($arrayIdToRemove);
+				});
 			}
 		}
 
@@ -606,15 +616,19 @@ class JeedomConnectWidget extends config {
 		foreach (JeedomConnect::getAllJCequipment() as $eqLogic) {
 			if ($eqLogic->getIsEnable()) {
 
-				$conf = $eqLogic->getConfig(true);
+				$eqLogic->forEachSession(function ($eq) use (&$widgetList, &$unexistingId) {
+					$conf = $eq->getConfig(true);
 
-				foreach ($conf['payload']['widgets'] as $key => $value) {
-					if (array_key_exists($value['id'], $widgetList)) {
-						$widgetList[$value['id']]++;
-					} else {
-						array_push($unexistingId, $value['id']);
+					foreach ($conf['payload']['widgets'] ?? array() as $key => $value) {
+						// multi-Jeedom: a widget of another Jeedom is not a widget of this one
+						if (JeedomConnect::isRemoteWidget($value)) continue;
+						if (array_key_exists($value['id'], $widgetList)) {
+							$widgetList[$value['id']]++;
+						} else {
+							array_push($unexistingId, $value['id']);
+						}
 					}
-				}
+				});
 			} else {
 				JCLog::debug('Equipment excluded because disable : ' . $eqLogic->getName() . ' [' . $eqLogic->getId() . ']');
 			}
@@ -709,16 +723,20 @@ class JeedomConnectWidget extends config {
 	 * @param bool $removeOld 
 	 * @return bool
 	 */
-	public static function copyCustomData($oldApiKey, $newApiKey, $removeOld = false) {
+	public static function copyCustomData($oldApiKey, $newApiKey, $removeOld = false, $exact = false) {
 		JCLog::debug('Copying custom data from ' . $oldApiKey . ' to ' . json_encode($newApiKey));
 
-
-		$customData = config::searchKey('customData::' . $oldApiKey, 'JeedomConnect');
+		// $exact: only this config key (one session); otherwise <apiKey> also matches the keys of the
+		// other sessions (<apiKey>-<sessionId>), all copied (new api key)
+		$prefix = 'customData::' . $oldApiKey . ($exact ? '::' : '');
+		$customData = config::searchKey($prefix, 'JeedomConnect');
 
 		if (!empty($customData)) {
 			foreach ($customData as $item) {
+				if (strpos($item['key'], $prefix) !== 0) continue;
 				foreach ($newApiKey as $api) {
-					$newKey = str_replace($oldApiKey, $api, $item['key']);
+					if ($api == $oldApiKey) continue;
+					$newKey = 'customData::' . $api . substr($item['key'], strlen('customData::' . $oldApiKey));
 					JCLog::debug(' ******** copying key ' . $item['key'] . ' to ' . $newKey);
 					config::save($newKey, $item['value'], 'JeedomConnect');
 				}

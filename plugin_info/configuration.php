@@ -32,10 +32,6 @@ foreach (JeedomConnect::getAllJCequipment() as $eqLogic) {
   if (!is_null($configFile) && !array_key_exists('formatVersion', $configFile)) $existOldFormat = true;
 }
 
-$pluginVersion = JeedomConnect::getPluginInfo();
-$apkLink = $pluginVersion['enrollment'];
-$beta = $pluginVersion['typeVersion'] == 'beta';
-
 $orderBy = config::byKey('jcOrderByDefault', 'JeedomConnect', 'object');
 $orderByArray = array(
   "object" => "Pièce",
@@ -67,22 +63,6 @@ sendVarToJS('userHash', $userHash);
 <form class="form-horizontal jeedomConnect">
 
   <?php
-  if ($beta) {
-  ?>
-    <div style="text-align:center;margin-bottom:10px;">
-      <div style="margin-bottom:10px;">
-        <span class="alert alert-success">
-          <a href="<?= $apkLink ?>" style="color: white !important;padding: 0px 10px;" target="_blank">S'enregister en tant que bêta-testeur</a>
-        </span>
-      </div>
-
-      <div>
-        <span>Afin d'accèder à l'application dans sa version bêta depuis le Store, vous devez être inscrit comme bêta-testeur</span>
-      </div>
-    </div>
-  <?php
-  }
-
   if (JeedomConnect::install_notif_info() == 'nok') {
   ?>
 
@@ -181,6 +161,19 @@ sendVarToJS('userHash', $userHash);
         <label class="col-lg-3 col-md-6 control-label">{{Adresse websocket interne}}</label>
         <div class="col-lg-6">
           <input class="configKey form-control needJCRefresh" type="string" data-l1key="internWsAddress" placeholder="<?php echo 'ws://' . config::byKey('internalAddr', 'core', 'localhost') . ':8090'; ?>" />
+        </div>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="form-group col-lg-4">
+        <label class="col-lg-6 control-label">{{Port go2rtc}}
+          <sup>
+            <i class="fas fa-question-circle floatright" title="{{Port de go2rtc (flux vidéo des widgets caméra et Frigate). À changer seulement si un autre programme utilise déjà ce port sur cette machine (go2rtc de Frigate ou de Home Assistant par exemple). go2rtc redémarre à la sauvegarde ; l'application prend le nouveau port à sa prochaine connexion.}}"></i>
+          </sup>
+        </label>
+        <div class="col-lg-3">
+          <input class="configKey form-control" type="number" min="1" max="65535" data-l1key="go2rtcPort" placeholder="1984" />
         </div>
       </div>
     </div>

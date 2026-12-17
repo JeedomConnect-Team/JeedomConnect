@@ -344,24 +344,10 @@ class JeedomConnectUtils {
         return array('icon' => $newIconClass, 'source' => '', 'name' => '', 'color' => '');
     }
 
-    public static function isBeta($text = false) {
-        $plugin = plugin::byId('JeedomConnect');
-        $update = $plugin->getUpdate();
-        $isBeta = false;
-        if (is_object($update)) {
-            $version = $update->getConfiguration('version');
-            $isBeta = ($version && $version != 'stable');
-        }
-
-        if ($text) {
-            return $isBeta ? 'beta' : 'stable';
-        }
-        return $isBeta;
-    }
-
+    // Un seul canal depuis la 1.31.0 (plus de version bêta, plugin comme application) : les branches
+    // beta et master du market portent la même version, le canal choisi dans Jeedom ne change plus rien.
     public static function getLinks() {
 
-        $isBeta = self::isBeta();
         $linksData = json_decode(file_get_contents(JeedomConnect::$_plugin_info_dir . 'links.json'), true);
 
         foreach ($linksData as $key => $item) {
@@ -371,7 +357,7 @@ class JeedomConnectUtils {
             }
 
             if ($item['id'] == 'changelog') {
-                $item['link'] .=  $isBeta ? "beta" : "stable";
+                $item['link'] .= "stable";
                 $linksData[$key] = $item;
                 continue;
             }
@@ -670,6 +656,18 @@ class JeedomConnectUtils {
         return in_array($extension, array('avi', 'mpeg', 'mpg', 'mkv', 'mp4', 'mpe'));
     }
 
+    /**
+     * Identifier of the equipment that can be shared with the app without revealing its api key.
+     * Multi-Jeedom: a phone signed in to several Jeedoms (or several equipments of one Jeedom) finds
+     * with it which of them a notification comes from. Also sent in WELCOME (sourceId).
+     *
+     * @param JeedomConnect $eqLogic
+     * @return string 16 hex characters, the same for a given api key
+     */
+    public static function getSourceId($eqLogic) {
+        return substr(hash('sha256', 'jc-source|' . $eqLogic->getConfiguration('apiKey')), 0, 16);
+    }
+
     public static function getNotifData($data, $eqLogic) {
         // title and body
         if (($data['payload']['title'] == '' && $data['payload']['message'] == '') ||
@@ -785,7 +783,9 @@ class JeedomConnectUtils {
 
             $data["payload"]["category"] = array(array(
                 "id" => $data['payload']["id"],
-                "actions" => $actionsData
+                "actions" => $actionsData,
+                // CarPlay only shows the notifications of the categories that allow it (iOS 18.4+)
+                "allowInCarPlay" => !empty($data['payload']['car'])
             ));
         }
 
@@ -830,7 +830,9 @@ class JeedomConnectUtils {
                 "actions" => $data['payload']["category"][0]["actions"],
                 "notificationId" => $data['payload']["id"],
                 "otherAskCmdId" => $data['payload']["otherAskCmdId"],
-                "options" => $data['payload']["options"]
+                "options" => $data['payload']["options"],
+                // multi-Jeedom: the app answers / opens the page on the Jeedom the notification comes from
+                "jcSource" => $data['payload']["jcSource"] ?? null
             ))
         );
 
@@ -963,7 +965,8 @@ class JeedomConnectUtils {
 
         $theta = $lon1 - $lon2;
         $dist = sin(deg2rad($lat1)) * sin(deg2rad($lat2)) +  cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * cos(deg2rad($theta));
-        $dist = acos($dist);
+        // rounding can give slightly more than 1 for identical points : acos would return NAN
+        $dist = acos(max(-1, min(1, $dist)));
         $dist = rad2deg($dist);
         $dist = ($dist * 60 * 1.1515) * 1609.344;
         return floor($dist);
@@ -1426,33 +1429,18 @@ class JeedomConnectUtils {
      */
     public static function copyConfig($from, $toArray  = array(), $withCustom = false, $throwException = true) {
 
-        $copy = JeedomConnect::copyConfig($from, $toArray);
-
+        // $from / $toArray: config keys (<apiKey> = default session, <apiKey>-<sessionId>)
+        $copy = true;
         if ($withCustom) {
-            $copy &= JeedomConnectWidget::copyCustomData($from, $toArray);
+            $copy = JeedomConnectWidget::copyCustomData($from, $toArray, false, true);
         }
+
+        $copy = JeedomConnect::copyConfig($from, $toArray) && $copy;
 
         if (!$copy && $throwException) {
             throw new Exception("Issue while copying the config");
         }
         return;
-    }
-
-    public static function checkAppVsPluginVersion() {
-
-        $pluginVersion = self::isBeta(true); //'beta' or 'stable'
-
-        $check = false;
-
-        foreach (JeedomConnect::getAllJCequipment() as $eqLogic) {
-            $appTypeVersion = $eqLogic->getConfiguration('appTypeVersion');
-            if ($appTypeVersion != '' && $appTypeVersion != $pluginVersion) {
-                JCLog::error('La version applicative (' . $appTypeVersion . ') ne coïncide pas avec la version du plugin (' . $pluginVersion . ') pour l\'équipement ' . $eqLogic->getName() . ' (' . $eqLogic->getId() . ')');
-                $check = true;
-            }
-        }
-
-        return $check;
     }
 
     public static function installAndMigration() {

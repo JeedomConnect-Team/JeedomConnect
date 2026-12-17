@@ -20,9 +20,15 @@ if (!isConnect('admin')) {
 
 /** @var \eqLogic */
 $eqLogic = eqLogic::byId(init('eqLogicId'));
-sendVarToJS('apiKey', $eqLogic->getConfiguration('apiKey'));
+// multi-session: the editor works on one session (layout) of the equipment, 'apiKey' = its config key
+$sessionId = (string) init('sessionId', '');
+if (!$eqLogic->hasSession($sessionId)) $sessionId = '';
+sendVarToJS('apiKey', $eqLogic->getConfigKey($sessionId));
 
 $eqName = $eqLogic->getName();
+if (count($eqLogic->getSessions()) > 1) {
+  $eqName .= ' &gt; ' . htmlspecialchars($eqLogic->getSessionName($sessionId));
+}
 
 
 include_file('desktop', 'assistant.JeedomConnect', 'css', 'JeedomConnect');

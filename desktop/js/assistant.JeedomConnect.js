@@ -16,7 +16,7 @@ $("#widgetsUL").sortable({
 					var widgetId = $(el2).data('id');
 					var widgetIndex = $(el2).data('index');
 					var widgetParentId = $(el2).data('parentid');
-					var widgetToMove = configData.payload.widgets.find(w => w.id == widgetId & w.index == widgetIndex & w.parentId == widgetParentId);
+					var widgetToMove = configData.payload.widgets.find(w => sameEntryId(w, widgetId) & w.index == widgetIndex & w.parentId == widgetParentId);
 					widgetToMove.index = groupItem;
 					widgetToMove.parentId = groupId;
 					groupItem++;
@@ -31,7 +31,7 @@ $("#widgetsUL").sortable({
 				var widgetId = $(el).data('id');
 				var widgetIndex = $(el).data('index');
 				var widgetParentId = $(el).data('parentid');
-				var widgetToMove = configData.payload.widgets.find(w => w.id == widgetId & w.index == widgetIndex & w.parentId == widgetParentId);
+				var widgetToMove = configData.payload.widgets.find(w => sameEntryId(w, widgetId) & w.index == widgetIndex & w.parentId == widgetParentId);
 
 				var widgetParentIdNew = $(el).parent().data('id');
 

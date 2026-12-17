@@ -18,7 +18,7 @@ class JeedomConnectDeviceControl {
 
         $devices = array();
 
-        $widgetsAll = $eqLogic->getGeneratedConfigFile()['payload']['widgets'];
+        $widgetsAll = $eqLogic->getGeneratedConfigFile(false, '')['payload']['widgets'];
         $widgets = array();
         $idList = array();
         foreach ($widgetsAll as $widget) {
@@ -89,6 +89,8 @@ class JeedomConnectDeviceControl {
      * @return void
      */
     public static function getDeviceConfig($widget, $cmdData) {
+        // widget of another Jeedom (multi-Jeedom): only shown by the app
+        if (JeedomConnect::isRemoteWidget($widget)) return null;
         JCLog::trace('checking device config for widget ' . json_encode($widget));
 
         try {
@@ -259,13 +261,13 @@ class JeedomConnectDeviceControl {
                         $controlTemplate = "TYPE_TOGGLE";
                     }
                 }
-                if ($controlTemplate == "TYPE_TOGGLE" || $controlTemplate = "TYPE_TOGGLE_RANGE") {
+                if ($controlTemplate == "TYPE_TOGGLE" || $controlTemplate == "TYPE_TOGGLE_RANGE") {
                     $device['onAction'] = JeedomConnectUtils::getActionCmd($widget['upAction']);
                     $device['offAction'] = JeedomConnectUtils::getActionCmd($widget['downAction']);
                     $device['status'] = self::getTranslatedStatus($cmdData, $widget);
                     $device['statusText'] = ($device['status'] == 'on') ? "Ouvert" : "Fermé";
                 }
-                if (($controlTemplate == "TYPE_RANGE" || $controlTemplate = "TYPE_TOGGLE_RANGE") && key_exists('positionAction', $widget)) {
+                if (($controlTemplate == "TYPE_RANGE" || $controlTemplate == "TYPE_TOGGLE_RANGE") && key_exists('positionAction', $widget)) {
                     $device['rangeAction'] = JeedomConnectUtils::getActionCmd($widget['positionAction']);
                     JeedomConnectUtils::getRangeStatus($cmdData, $widget['statusInfo'], $device);
                 }
@@ -380,7 +382,7 @@ class JeedomConnectDeviceControl {
      * @return void
      */
     public static function getInfoCmdIdsFromControls($eqLogic, $activeControlIds) {
-        $widgetsAll = $eqLogic->getGeneratedConfigFile()['payload']['widgets'];
+        $widgetsAll = $eqLogic->getGeneratedConfigFile(false, '')['payload']['widgets'];
         $res = array();
         foreach ($widgetsAll as $widget) {
             if (in_array($widget['id'], $activeControlIds)) {

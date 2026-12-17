@@ -71,6 +71,17 @@ function setNotifModalData(options) {
         items.push(criticalVolumeHtml);
     }
 
+    //Car (Android Auto, Android Automotive, CarPlay)
+    var carValue = notif ? notif.car ? "checked" : "" : "";
+    var carHtml = `<li><div class='form-group'>
+    <label class='col-xs-3'>Dans la voiture</label>
+    <div class='col-xs-9'>
+      <div class="description">Affiche aussi cette notification sur l'écran de la voiture</div>
+    <div class='input-group'>
+      <input type="checkbox" style="width:150px;" id="car-input" ${carValue}>
+    </div></div></div></li>`;
+    items.push(carHtml);
+
 
     //Color
     var colorValue = notif ? notif.color || '' : '';

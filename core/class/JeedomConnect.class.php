@@ -20,10 +20,12 @@
 
 require_once dirname(__FILE__) . '/../../../../core/php/core.inc.php';
 require_once dirname(__FILE__) . '/JeedomConnectWidget.class.php';
+require_once dirname(__FILE__) . '/JeedomConnectWidgetLink.class.php';
 require_once dirname(__FILE__) . '/JeedomConnectActions.class.php';
 require_once dirname(__FILE__) . '/JeedomConnectUtils.class.php';
 require_once dirname(__FILE__) . '/JeedomConnectLogs.class.php';
 require_once dirname(__FILE__) . '/JeedomConnectDeviceControl.class.php';
+require_once dirname(__FILE__) . '/JeedomConnectCar.class.php';
 require_once dirname(__FILE__) . '/JeedomConnectAutomations.class.php';
 require_once dirname(__FILE__) . '/Go2rtc.class.php';
 require_once dirname(__FILE__) . '/CloudflareTunnel.class.php';
@@ -36,6 +38,8 @@ class JeedomConnect extends eqLogic {
 	/*     * *************************Attributs****************************** */
 
 	private const PYTHON_PATH = __DIR__ . '/../../resources/venv/bin/python3';
+	// a position older than this (seconds) isn't the current one
+	private const GEOLOC_MAX_AGE = 300;
 	public static $_initialConfig = array(
 		'type' => 'JEEDOM_CONFIG',
 		'formatVersion' => '1.0',
@@ -179,6 +183,34 @@ class JeedomConnect extends eqLogic {
 	);
 
 	/*     * ***********************Methode static*************************** */
+
+	/**
+	 * Core extension point (cmd / eqLogic / scenario ::getUsedBy): lists the
+	 * Jeedom Connect widgets using that element in the core's "used by" lists
+	 * (command configuration, equipment removal, link graph).
+	 *
+	 * @param string $_type 'cmd', 'eqLogic' or 'scenario'
+	 * @param int $_id
+	 * @return JeedomConnectWidgetLink[]
+	 */
+	public static function customUsedBy($_type, $_id) {
+		try {
+			return JeedomConnectWidgetLink::searchByUse($_type, $_id);
+		} catch (Throwable $e) {
+			// never break the core page asking
+			JCLog::warning('customUsedBy ' . $_type . ' ' . $_id . ' - ' . $e->getMessage());
+			return array();
+		}
+	}
+
+	public static function cronDaily() {
+		// Identifiants TURN propres à go2rtc (25 h) : renouvelés chaque nuit.
+		try {
+			Go2rtc::dailyRefresh();
+		} catch (Exception $e) {
+			JCLog::warning('cronDaily go2rtc : ' . $e->getMessage());
+		}
+	}
 
 	/*     * ********************** DAEMON MANAGEMENT *************************** */
 
@@ -382,7 +414,7 @@ class JeedomConnect extends eqLogic {
 		$pluginInfo = self::getPluginInfo();
 		JCLog::debug('plugin info => ' . json_encode($pluginInfo));
 
-		$version = 'tag_notifBin_' . JeedomConnectUtils::isBeta(true);
+		$version = 'tag_notifBin_stable'; // single channel since 1.31.0 (tag_notifBin_beta kept for older plugins)
 		JCLog::debug('   looking for version => ' . json_encode($version));
 		$tag = $pluginInfo[$version] ?? 'unknown';
 		if ($tag == 'unknown') throw new Exception("Version notification non disponible => " . $version);
@@ -476,13 +508,16 @@ class JeedomConnect extends eqLogic {
 			$bkpDir = self::$_backup_dir . $apiKey;
 			if (!is_dir($bkpDir))  @mkdir($bkpDir, 0755, true);
 
-			$configFile = realpath(self::$_config_dir) . '/' . $apiKey . '.json';
-			if (file_exists($configFile)) {
+			// one file per session: config-<config key>.json
+			foreach ($eqLogic->getSessions() as $session) {
+				$configKey = $eqLogic->getConfigKey($session['id']);
+				$configFile = realpath(self::$_config_dir) . '/' . $configKey . '.json';
+				if (!file_exists($configFile)) continue;
 				$configFileContent = JeedomConnectUtils::getFileContent($configFile);
 
 				if (array_key_exists('formatVersion', $configFileContent)) {
 					$content = JeedomConnectUtils::addTypeInPayload($configFileContent, 'JC_EXPORT_EQLOGIC_CONFIG');
-					file_put_contents($bkpDir . '/config-' . $apiKey . '.json', json_encode($content, JSON_PRETTY_PRINT));
+					file_put_contents($bkpDir . '/config-' . $configKey . '.json', json_encode($content, JSON_PRETTY_PRINT));
 				} else {
 					JCLog::warning("no backup up of config file, because it's a bad one => " . json_encode($configFileContent));
 				}
@@ -522,21 +557,20 @@ class JeedomConnect extends eqLogic {
 		}
 		$configFile = file_get_contents($config_file_model);
 
+		// $from / $to: config keys (<apiKey> = default session, <apiKey>-<sessionId>)
 		foreach ($to as $item) {
 
 			if ($item != $from) {
 
+				$eqLogic = self::byConfigKey($item);
+				if (!is_object($eqLogic)) {
+					JCLog::debug('no object found for ' . $item);
+					continue;
+				}
 				$config_file_destination = self::$_config_dir . $item . ".json";
 				try {
 					JCLog::debug('Copying config file from ' . $from . ' to ' . $item);
 					file_put_contents($config_file_destination, $configFile);
-
-					/** @var JeedomConnect $eqLogic */
-					$eqLogic = eqLogic::byLogicalId($item, 'JeedomConnect');
-					if (!is_object($eqLogic)) {
-						JCLog::debug('no object found');
-						continue;
-					}
 					$eqLogic->generateNewConfigVersion();
 				} catch (Exception $e) {
 					JCLog::error('Unable to write file : ' . $e->getMessage());
@@ -548,7 +582,7 @@ class JeedomConnect extends eqLogic {
 	}
 
 	public function cleanCustomData() {
-		$apiKey = $this->getConfiguration('apiKey');
+		$apiKey = $this->getConfigKey();
 		$customData = config::searchKey('customData::' . $apiKey . '::', 'JeedomConnect');
 
 		if (!empty($customData)) {
@@ -566,13 +600,522 @@ class JeedomConnect extends eqLogic {
 	}
 
 
+	/*     * ********************* Sessions (multi-session) ************************* */
+	/*
+	 * A session is one layout of this equipment (menus, grids, widgets, custom data). The phone shows
+	 * one at a time and switches with SET_SESSION. The default session ('') is the historical layout:
+	 * data/configs/<apiKey>.json, customData::<apiKey>::<widgetId>, configuration 'configVersion'.
+	 * Another session <sid> uses the config key <apiKey>-<sid> instead of the api key, and keeps its
+	 * version in its entry of the configuration 'jcSessions' ([{id, name, version}]).
+	 * Versions are unique across the sessions of an equipment (next = highest + 1): the SSE loop and
+	 * the websocket daemon only track a version, they must see a change when the phone switches.
+	 * The config methods use the active session (configuration 'jcActiveSession', chosen by the
+	 * phone), unless setSession() / withSession() chose another one on this object (desktop editor,
+	 * loops over the sessions). Car and Device Controls always use the default session.
+	 */
+	const DEFAULT_SESSION_NAME = 'Principale';
+
+	/** @var string|null session chosen on this object only (not saved: Jeedom skips '_' fields) */
+	private $_session = null;
+
+	public static function isValidSessionId($sid) {
+		return is_string($sid) && preg_match('/^[a-z0-9]{1,16}$/', $sid) === 1;
+	}
+
+	/**
+	 * @return array [{id, name, version}], default session first
+	 */
+	public function getSessions() {
+		$sessions = array(array(
+			'id' => '',
+			'name' => $this->getConfiguration('jcDefaultSessionName', '') ?: self::DEFAULT_SESSION_NAME,
+			'version' => intval($this->getConfiguration('configVersion', 0)),
+		));
+		$stored = $this->getConfiguration('jcSessions', array());
+		if (!is_array($stored)) return $sessions;
+		foreach ($stored as $session) {
+			if (!is_array($session) || !self::isValidSessionId($session['id'] ?? null)) continue;
+			$sessions[] = array(
+				'id' => $session['id'],
+				'name' => $session['name'] ?? $session['id'],
+				'version' => intval($session['version'] ?? 0),
+			);
+		}
+		return $sessions;
+	}
+
+	/** Sessions as sent to the phone: [{id, name}] */
+	public function getSessionsForApp() {
+		return array_map(function ($session) {
+			return array('id' => $session['id'], 'name' => $session['name']);
+		}, $this->getSessions());
+	}
+
+	public function hasSession($sid) {
+		if ($sid === '') return true;
+		return is_string($sid) && in_array($sid, array_column($this->getSessions(), 'id'), true);
+	}
+
+	/** Session used by the config methods of this object */
+	public function getSessionId() {
+		$sid = $this->_session ?? (string) $this->getConfiguration('jcActiveSession', '');
+		return $this->hasSession($sid) ? $sid : '';
+	}
+
+	/**
+	 * Chooses the session of this object only (null = the active one again)
+	 * @return JeedomConnect
+	 */
+	public function setSession($sid) {
+		if ($sid !== null && !$this->hasSession($sid)) {
+			throw new Exception(__('Session inconnue', __FILE__) . ' : ' . $sid);
+		}
+		$this->_session = $sid;
+		return $this;
+	}
+
+	/** Runs $fn($this) with another session chosen on this object, then restores the previous choice */
+	public function withSession($sid, $fn) {
+		$previous = $this->_session;
+		$this->setSession($sid);
+		try {
+			return $fn($this);
+		} finally {
+			$this->_session = $previous;
+		}
+	}
+
+	/** Runs $fn($this) for every session of this equipment */
+	public function forEachSession($fn) {
+		foreach ($this->getSessions() as $session) {
+			$this->withSession($session['id'], $fn);
+		}
+	}
+
+	/** The session the phone shows (SET_SESSION, CONNECT) */
+	public function setActiveSession($sid) {
+		if (!$this->hasSession($sid)) {
+			throw new Exception(__('Session inconnue', __FILE__) . ' : ' . $sid);
+		}
+		if ((string) $this->getConfiguration('jcActiveSession', '') === $sid) return;
+		JCLog::info('Session "' . $this->getSessionName($sid) . '" shown on ' . $this->getName());
+		$this->setConfiguration('jcActiveSession', $sid);
+		$this->save(true);
+	}
+
+	public function getSessionName($sid = null) {
+		if ($sid === null) $sid = $this->getSessionId();
+		foreach ($this->getSessions() as $session) {
+			if ($session['id'] === $sid) return $session['name'];
+		}
+		return $sid;
+	}
+
+	/** Identifies a layout: config file names, generated config cache, custom data keys */
+	public function getConfigKey($sid = null) {
+		if ($sid === null) $sid = $this->getSessionId();
+		$apiKey = $this->getConfiguration('apiKey');
+		return ($sid === '') ? $apiKey : $apiKey . '-' . $sid;
+	}
+
+	/**
+	 * Equipment of a config key (<apiKey> = default session, <apiKey>-<sid>), with that session
+	 * chosen on the object; null if unknown
+	 * @return JeedomConnect|null
+	 */
+	public static function byConfigKey($configKey) {
+		$parts = explode('-', (string) $configKey, 2);
+		if ($parts[0] == '') return null;
+		/** @var JeedomConnect $eqLogic */
+		$eqLogic = eqLogic::byLogicalId($parts[0], __CLASS__);
+		if (!is_object($eqLogic)) return null;
+		$sid = $parts[1] ?? '';
+		if (!$eqLogic->hasSession($sid)) return null;
+		return $eqLogic->setSession($sid);
+	}
+
+	public function getConfigVersion($sid = null) {
+		if ($sid === null) $sid = $this->getSessionId();
+		foreach ($this->getSessions() as $session) {
+			if ($session['id'] === $sid) return $session['version'];
+		}
+		return 0;
+	}
+
+	/** A version higher than $current and than the version of every session */
+	public function getNextConfigVersion($current = 0) {
+		return max(intval($current), max(array_column($this->getSessions(), 'version')), $this->getExternalVersion()) + 1;
+	}
+
+	private function setConfigVersion($version) {
+		$sid = $this->getSessionId();
+		if ($sid === '') {
+			$this->setConfiguration('configVersion', $version);
+		} else {
+			$stored = $this->getConfiguration('jcSessions', array());
+			foreach ($stored as $index => $session) {
+				if (($session['id'] ?? null) === $sid) $stored[$index]['version'] = $version;
+			}
+			$this->setConfiguration('jcSessions', $stored);
+		}
+		$this->save(true);
+	}
+
+	/**
+	 * Adds a session: empty layout, or a copy of the session $fromSid (config and custom data)
+	 * @return array the new session {id, name, version}
+	 */
+	public function addSession($name, $fromSid = null) {
+		$name = trim((string) $name);
+		if ($name === '') throw new Exception(__('Le nom de la session est vide', __FILE__));
+		if ($fromSid !== null && !$this->hasSession($fromSid)) {
+			throw new Exception(__('Session inconnue', __FILE__) . ' : ' . $fromSid);
+		}
+		do {
+			$sid = strtolower(config::genKey(8));
+		} while ($this->hasSession($sid));
+
+		$config = self::$_initialConfig;
+		if ($fromSid !== null) {
+			$fromConfig = $this->withSession($fromSid, function ($eqLogic) {
+				return $eqLogic->getConfig();
+			});
+			if (is_array($fromConfig)) $config = $fromConfig;
+		}
+		$version = $this->getNextConfigVersion();
+		$config['payload']['configVersion'] = $version;
+
+		$stored = $this->getConfiguration('jcSessions', array());
+		if (!is_array($stored)) $stored = array();
+		$stored[] = array('id' => $sid, 'name' => $name, 'version' => $version);
+		$this->setConfiguration('jcSessions', $stored);
+		$this->save(true);
+
+		if ($fromSid !== null) {
+			JeedomConnectWidget::copyCustomData($this->getConfigKey($fromSid), array($this->getConfigKey($sid)), false, true);
+		}
+		$this->withSession($sid, function ($eqLogic) use ($config) {
+			$eqLogic->saveConfig($config);
+			$eqLogic->getConfig(true, true);
+		});
+		JCLog::info('Session "' . $name . '" [' . $sid . '] added on ' . $this->getName() . ($fromSid !== null ? ' (copy of "' . $this->getSessionName($fromSid) . '")' : ''));
+		$this->sessionsChanged();
+		return array('id' => $sid, 'name' => $name, 'version' => $version);
+	}
+
+	public function renameSession($sid, $name) {
+		$name = trim((string) $name);
+		if ($name === '') throw new Exception(__('Le nom de la session est vide', __FILE__));
+		if (!$this->hasSession($sid)) throw new Exception(__('Session inconnue', __FILE__) . ' : ' . $sid);
+		if ($sid === '') {
+			$this->setConfiguration('jcDefaultSessionName', $name);
+		} else {
+			$stored = $this->getConfiguration('jcSessions', array());
+			foreach ($stored as $index => $session) {
+				if (($session['id'] ?? null) === $sid) $stored[$index]['name'] = $name;
+			}
+			$this->setConfiguration('jcSessions', $stored);
+		}
+		$this->save(true);
+		$this->sessionsChanged();
+	}
+
+	public function removeSession($sid) {
+		if ($sid === '') throw new Exception(__('La session principale ne peut pas être supprimée', __FILE__));
+		if (!$this->hasSession($sid)) throw new Exception(__('Session inconnue', __FILE__) . ' : ' . $sid);
+		$name = $this->getSessionName($sid);
+		self::removeLayoutData($this->getConfiguration('apiKey'), $this->getConfigKey($sid));
+
+		$stored = array_values(array_filter($this->getConfiguration('jcSessions', array()), function ($session) use ($sid) {
+			return ($session['id'] ?? null) !== $sid;
+		}));
+		$this->setConfiguration('jcSessions', $stored);
+		if ((string) $this->getConfiguration('jcActiveSession', '') === $sid) {
+			$this->setConfiguration('jcActiveSession', '');
+		}
+		$this->save(true);
+		if ($this->_session === $sid) $this->_session = null;
+		JCLog::info('Session "' . $name . '" [' . $sid . '] removed from ' . $this->getName());
+		$this->sessionsChanged();
+	}
+
+	/**
+	 * Copies a session (layout, and its custom data if $withCustom) to other equipments, into their
+	 * session of the same name (case and spaces ignored), created when they have none.
+	 * Without $confirmed nothing is copied when a target already has a session of that name: the
+	 * sessions that would be replaced are returned instead ('conflicts').
+	 * @return array {conflicts: [label]} or {copied: [label]}
+	 */
+	public static function copySessionTo($fromConfigKey, $eqIds, $withCustom = false, $confirmed = false) {
+		$source = self::byConfigKey($fromConfigKey);
+		if (!is_object($source)) throw new Exception(__('Session à copier introuvable', __FILE__));
+		$name = $source->getSessionName();
+		$key = mb_strtolower(trim($name));
+
+		$targets = array();
+		foreach ((array) $eqIds as $eqId) {
+			/** @var JeedomConnect $eqLogic */
+			$eqLogic = self::byId($eqId);
+			if (!is_object($eqLogic) || $eqLogic->getEqType_name() != __CLASS__ || $eqLogic->getId() == $source->getId()) continue;
+			$existing = null;
+			foreach ($eqLogic->getSessions() as $session) {
+				if (mb_strtolower(trim($session['name'])) === $key) {
+					$existing = $session['id'];
+					break;
+				}
+			}
+			$targets[] = array('eqLogic' => $eqLogic, 'sid' => $existing);
+		}
+
+		if (!$confirmed) {
+			$conflicts = array();
+			foreach ($targets as $target) {
+				if ($target['sid'] !== null) $conflicts[] = $target['eqLogic']->getName() . ' > ' . $target['eqLogic']->getSessionName($target['sid']);
+			}
+			if (count($conflicts) > 0) return array('conflicts' => $conflicts);
+		}
+
+		$copied = array();
+		foreach ($targets as $target) {
+			/** @var JeedomConnect $eqLogic */
+			$eqLogic = $target['eqLogic'];
+			$sid = $target['sid'];
+			if ($sid === null) {
+				$added = $eqLogic->addSession($name);
+				$sid = $added['id'];
+			}
+			$toKey = $eqLogic->getConfigKey($sid);
+			// the source's custom data replace the target's (keyed by widgetId: they would apply to
+			// other widgets); without them, the target keeps its own (same lineage = same widgetIds)
+			if ($withCustom) self::removeCustomData($toKey);
+			JCLog::info('Copying session "' . $name . '" [' . $fromConfigKey . '] to ' . $eqLogic->getName() . ' [' . $toKey . ']' . ($withCustom ? ' with its custom data' : ''));
+			JeedomConnectUtils::copyConfig($fromConfigKey, array($toKey), $withCustom, true);
+			$copied[] = $eqLogic->getName() . ' > ' . $eqLogic->getSessionName($sid);
+		}
+		return array('copied' => $copied);
+	}
+
+	private static function removeCustomData($configKey) {
+		foreach (config::searchKey('customData::' . $configKey . '::', 'JeedomConnect') as $item) {
+			config::remove($item['key'], 'JeedomConnect');
+		}
+	}
+
+	/** The phone gets the session list with its config: new version of the session it shows */
+	private function sessionsChanged() {
+		$this->withSession(null, function ($eqLogic) {
+			$eqLogic->generateNewConfigVersion('sessions');
+		});
+	}
+
+	/** Files and custom data of one layout (config key) */
+	private static function removeLayoutData($apiKey, $configKey) {
+		@unlink(self::$_config_dir . $configKey . '.json');
+		@unlink(self::$_config_dir . $configKey . '.json.generated');
+		@unlink(self::$_backup_dir . $apiKey . '/config-' . $configKey . '.json');
+		cache::delete('jcConfig' . $configKey);
+		self::removeCustomData($configKey);
+	}
+
+
+	/*     * ********************* Multi-Jeedom (mixed sessions) ************************* */
+	/*
+	 * A session of this Jeedom (A) can show widgets of another Jeedom (B) the phone is also signed in
+	 * to. A's layout holds a reference entry (isRemoteWidget):
+	 *   {widgetId, id: null, type: 'remote', name, remote: {source, id, name, widgetType, jeedomName},
+	 *    parentId, index}
+	 * source = source id of the phone's equipment on B (JeedomConnectUtils::getSourceId), id = the
+	 * JeedomConnectWidget id on B. 'id' stays null: many loops match a layout entry by $widget['id'],
+	 * an id of B would match an unrelated widget of A. Only the app shows these entries.
+	 *
+	 * On B, the phone's equipment keeps the widgets of B it shows in a session of another Jeedom
+	 * (configuration 'jcExternal' {widgets, version}, SET_EXTERNAL_WIDGETS). A connection opened with
+	 * CONNECT {external: true} (configuration 'jcConnectMode') gets the external config
+	 * (getExternalConfig: those widgets only, no menu) instead of the session's, and the events of
+	 * those widgets only (apiHelper::getPhoneConfig). One connection per equipment: the phone uses B
+	 * either as the Jeedom shown or as an external one. See docs/multi-jeedom.md in the app repo.
+	 */
+	const REMOTE_WIDGET_TYPE = 'remote';
+	const MAX_EXTERNAL_WIDGETS = 500;
+
+	public static function isRemoteWidget($widget) {
+		return is_array($widget) && ($widget['type'] ?? null) === self::REMOTE_WIDGET_TYPE;
+	}
+
+	/**
+	 * Reference to a widget of another Jeedom, checked
+	 * @return array|null {source, id, name, widgetType, jeedomName}, null if invalid
+	 */
+	public static function sanitizeRemoteRef($remote) {
+		if (!is_array($remote)) return null;
+		$source = $remote['source'] ?? null;
+		$id = $remote['id'] ?? null;
+		if (!is_string($source) || preg_match('/^[a-f0-9]{16}$/', $source) !== 1) return null;
+		if (!is_numeric($id) || intval($id) <= 0) return null;
+		$text = function ($key) use ($remote) {
+			return is_string($remote[$key] ?? null) ? mb_substr($remote[$key], 0, 200) : '';
+		};
+		return array(
+			'source' => $source,
+			'id' => intval($id),
+			'name' => $text('name'),
+			'widgetType' => $text('widgetType'),
+			'jeedomName' => $text('jeedomName'),
+		);
+	}
+
+	/** The phone uses this equipment as an external Jeedom (CONNECT {external: true}) */
+	public function isExternalMode() {
+		return $this->getConfiguration('jcConnectMode', '') === 'external';
+	}
+
+	public function setExternalMode($external) {
+		$mode = $external ? 'external' : '';
+		if ($this->getConfiguration('jcConnectMode', '') === $mode) return;
+		JCLog::info('Connection ' . ($external ? 'as an external Jeedom' : 'as the Jeedom shown') . ' on ' . $this->getName());
+		$this->setConfiguration('jcConnectMode', $mode);
+		$this->save(true);
+	}
+
+	private function getExternalState() {
+		$state = $this->getConfiguration('jcExternal', array());
+		if (!is_array($state)) $state = array();
+		return array(
+			'widgets' => is_array($state['widgets'] ?? null) ? array_values(array_map('intval', $state['widgets'])) : array(),
+			'version' => intval($state['version'] ?? 0),
+		);
+	}
+
+	/** Widgets of this Jeedom the phone shows in a session of another Jeedom */
+	public function getExternalWidgetIds() {
+		return $this->getExternalState()['widgets'];
+	}
+
+	public function getExternalVersion() {
+		return $this->getExternalState()['version'];
+	}
+
+	/**
+	 * @param array $ids widget ids of this Jeedom; unknown ones are dropped, order kept
+	 * @return bool true if the list changed
+	 */
+	public function setExternalWidgets($ids) {
+		$valid = array();
+		foreach (is_array($ids) ? $ids : array() as $id) {
+			if (!is_numeric($id) || intval($id) <= 0 || in_array(intval($id), $valid, true)) continue;
+			if (empty(JeedomConnectWidget::getConfiguration(intval($id), '', null))) continue;
+			$valid[] = intval($id);
+			if (count($valid) >= self::MAX_EXTERNAL_WIDGETS) break;
+		}
+		if ($valid === $this->getExternalWidgetIds()) return false;
+		$this->saveExternalWidgets($valid);
+		return true;
+	}
+
+	/** New version (unique across the sessions, like theirs) and new external config */
+	private function saveExternalWidgets($ids) {
+		$version = $this->getNextConfigVersion();
+		JCLog::debug('External widgets of ' . $this->getName() . ' : ' . json_encode($ids) . ' -- version ' . $version);
+		$this->setConfiguration('jcExternal', array('widgets' => $ids, 'version' => $version));
+		$this->save(true);
+		cache::delete('jcExternal' . $this->getConfiguration('apiKey'));
+	}
+
+	/*
+	 * Multi-Jeedom phase 3: a condition of a layout of another Jeedom (or of a widget of another Jeedom
+	 * shown here) can use a command of this Jeedom, written #<source>:<id># in the app. The phone tells
+	 * each Jeedom which of its info commands it needs that way (SET_WATCH_CMDS, configuration
+	 * 'jcWatchCmds'): they are followed like the layout's own (apiHelper::getPhoneConfig /
+	 * getInfoCmdList), whether the phone shows this Jeedom or uses it as an external one.
+	 */
+	const MAX_WATCH_CMDS = 500;
+
+	/** Info commands of this Jeedom used in conditions of another Jeedom */
+	public function getWatchCmds() {
+		$ids = $this->getConfiguration('jcWatchCmds', array());
+		return is_array($ids) ? array_values(array_map('intval', $ids)) : array();
+	}
+
+	/**
+	 * @param array $ids info command ids; unknown ones and actions are dropped, order kept
+	 * @return array the ids kept
+	 */
+	public function setWatchCmds($ids) {
+		$valid = array();
+		foreach (is_array($ids) ? $ids : array() as $id) {
+			if (!is_numeric($id) || intval($id) <= 0 || in_array(intval($id), $valid, true)) continue;
+			$cmd = cmd::byId(intval($id));
+			if (!is_object($cmd) || $cmd->getType() != 'info') continue;
+			$valid[] = intval($id);
+			if (count($valid) >= self::MAX_WATCH_CMDS) break;
+		}
+		if ($valid !== $this->getWatchCmds()) {
+			JCLog::debug('Commands watched for another Jeedom on ' . $this->getName() . ' : ' . json_encode($valid));
+			$this->setConfiguration('jcWatchCmds', $valid);
+			$this->save(true);
+		}
+		return $valid;
+	}
+
+	/** A widget of this Jeedom changed: new external config if the phone shows it elsewhere */
+	public function checkExternalAndUpdateConfig($widgetId) {
+		$ids = $this->getExternalWidgetIds();
+		if (!in_array(intval($widgetId), $ids, true)) return;
+		$this->saveExternalWidgets($ids);
+	}
+
+	/**
+	 * Config of an external connection: the external widgets (each with widgetId = its id), the
+	 * widgets of the groups among them, no menu, no custom data
+	 */
+	public function getExternalConfig() {
+		$cacheKey = 'jcExternal' . $this->getConfiguration('apiKey');
+		$version = $this->getExternalVersion();
+		$cached = cache::byKey($cacheKey)->getValue();
+		if ($cached != '') {
+			$config = json_decode($cached, true);
+			if (is_array($config) && ($config['payload']['configVersion'] ?? null) === $version) return $this->addExternalContext($config);
+		}
+		$entries = array();
+		foreach ($this->getExternalWidgetIds() as $index => $id) {
+			$entries[] = array('id' => $id, 'widgetId' => $id, 'index' => $index);
+		}
+		$config = self::$_initialConfig;
+		$config['payload']['configVersion'] = $version;
+		$config['payload']['external'] = true;
+		$config['payload']['widgets'] = array_values(self::enrichWidgetEntries($entries, ''));
+		$config['payload']['customData'] = array('widgets' => array());
+		$config['payload']['password'] = $this->getConfiguration('pwdAction', null);
+		cache::set($cacheKey, json_encode($config));
+		return $this->addExternalContext($config);
+	}
+
+	/**
+	 * What the widgets of an external config need from this Jeedom besides their own configuration,
+	 * read at each call (not cached with the widgets): the summaries of the default session (room
+	 * widgets) and the names of the objects (the app only knows the object list of the Jeedom shown)
+	 * @param array $config
+	 * @return array
+	 */
+	private function addExternalContext($config) {
+		$default = $this->getGeneratedConfigFile(false, '');
+		$config['payload']['summaries'] = $default['payload']['summaries'] ?? array();
+		$names = array();
+		foreach (jeeObject::all() as $object) {
+			$names[$object->getId()] = $object->getName();
+		}
+		// always a JSON object, even when the ids would make a list
+		$config['payload']['objectNames'] = (object) $names;
+		return $config;
+	}
+
 	/*     * *********************Méthodes d'instance************************* */
 
 	public function saveConfig($config) {
 		if (!is_dir(self::$_config_dir)) {
 			mkdir(self::$_config_dir);
 		}
-		$config_file = self::$_config_dir . $this->getConfiguration('apiKey') . ".json";
+		$config_file = self::$_config_dir . $this->getConfigKey() . ".json";
 		try {
 			JCLog::debug('Saving conf in file : ' . $config_file);
 			file_put_contents($config_file, json_encode($config, JSON_PRETTY_PRINT));
@@ -581,33 +1124,23 @@ class JeedomConnect extends eqLogic {
 		}
 	}
 
-	public function getConfig($replace = false, $saveGenerated = false) {
-
-		if ($this->isWidgetMap()) return null;
-
-		if ($this->getConfiguration('apiKey') == null || $this->getConfiguration('apiKey') == '') {
-			JCLog::error('¤¤¤¤¤ getConfig for ApiKey EMPTY ! [' . $this->getName() . ']');
-			return null;
-		}
-
-		$config_file_path = self::$_config_dir . $this->getConfiguration('apiKey') . ".json";
-		if (!file_exists($config_file_path)) {
-			JCLog::warning('file ' . $config_file_path . ' does not exist');
-			return null;
-		}
-		$configFile = file_get_contents($config_file_path);
-		$jsonConfig = json_decode($configFile, true);
-
-		if (!$replace) {
-			JCLog::trace('¤¤¤¤¤ only send the config file without enrichment for apikey ' . $this->getConfiguration('apiKey'));
-			return $jsonConfig;
-		}
-
+	/**
+	 * Widgets of a layout with the configuration of each widget (JeedomConnectWidget), plus the
+	 * widgets of the groups that are not placed themselves
+	 * @param array $widgets layout entries {id, widgetId, parentId, index}
+	 * @param array|string $customData custom data of the layout (moreWidgets)
+	 * @return array
+	 */
+	private static function enrichWidgetEntries($widgets, $customData) {
 		$roomIdList = array();
 		$widgetList = array();
 		$widgetIdInGroup = array();
-		$maxIndex = 0;
-		foreach ($jsonConfig['payload']['widgets'] as $key => $widget) {
+		// widgets of groups are added after the last entry (the last entry used to be overwritten
+		// when it was not a known widget)
+		$maxIndex = empty($widgets) ? -1 : max(array_keys($widgets));
+		foreach ($widgets as $key => $widget) {
+			// multi-Jeedom: a widget of another Jeedom, shown by the app (see isRemoteWidget)
+			if (self::isRemoteWidget($widget)) continue;
 			$widgetData = JeedomConnectWidget::getWidgets($widget['id']);
 			$widgetId = $widget['widgetId'] ?? '';
 			if (empty($widgetData)) {
@@ -646,12 +1179,10 @@ class JeedomConnect extends eqLogic {
 					}
 				}
 
-				$jsonConfig['payload']['widgets'][$key] = $widget;
-				$maxIndex = $key;
+				$widgets[$key] = $widget;
 			}
 		}
 
-		$customData = $this->getCustomWidget();
 
 		// moreWidgets in customData
 		if (!empty($customData)) {
@@ -712,7 +1243,7 @@ class JeedomConnect extends eqLogic {
 						}
 
 						$maxIndex = $maxIndex + 1;
-						$jsonConfig['payload']['widgets'][$maxIndex] = $newWidgetConf;
+						$widgets[$maxIndex] = $newWidgetConf;
 
 						array_push($widgetList, $newWidgetConf['id']);
 					}
@@ -722,6 +1253,33 @@ class JeedomConnect extends eqLogic {
 			if (count($moreWidget) > 0) JCLog::debug('more widgets children to add -- ' . json_encode($moreWidget));
 			$widgetIdInGroup = $moreWidget;
 		}
+		return $widgets;
+	}
+
+	public function getConfig($replace = false, $saveGenerated = false) {
+
+		if ($this->isWidgetMap()) return null;
+
+		if ($this->getConfiguration('apiKey') == null || $this->getConfiguration('apiKey') == '') {
+			JCLog::error('¤¤¤¤¤ getConfig for ApiKey EMPTY ! [' . $this->getName() . ']');
+			return null;
+		}
+
+		$config_file_path = self::$_config_dir . $this->getConfigKey() . ".json";
+		if (!file_exists($config_file_path)) {
+			JCLog::warning('file ' . $config_file_path . ' does not exist');
+			return null;
+		}
+		$configFile = file_get_contents($config_file_path);
+		$jsonConfig = json_decode($configFile, true);
+
+		if (!$replace) {
+			JCLog::trace('¤¤¤¤¤ only send the config file without enrichment for apikey ' . $this->getConfiguration('apiKey'));
+			return $jsonConfig;
+		}
+
+		$customData = $this->getCustomWidget();
+		$jsonConfig['payload']['widgets'] = self::enrichWidgetEntries($jsonConfig['payload']['widgets'], $customData);
 
 
 		//add equipement password
@@ -753,7 +1311,7 @@ class JeedomConnect extends eqLogic {
 		$jsonConfig['payload']['customData'] = $customData == "" ? array('widgets' => array()) : $customData;
 
 		if ($saveGenerated) {
-			cache::set('jcConfig' . $this->getConfiguration('apiKey'), json_encode($jsonConfig));
+			cache::set('jcConfig' . $this->getConfigKey(), json_encode($jsonConfig));
 			file_put_contents($config_file_path . '.generated', json_encode($jsonConfig, JSON_PRETTY_PRINT));
 		}
 
@@ -778,27 +1336,27 @@ class JeedomConnect extends eqLogic {
 	}
 
 	public function getCustomConf($widgetId, $apiKey = null) {
-		if (is_null($apiKey)) $apiKey = $this->getLogicalId();
+		if (is_null($apiKey)) $apiKey = $this->getConfigKey();
 
 		return config::byKey('customData::' . $apiKey . '::' . $widgetId, __CLASS__);
 	}
 
 	public function removeCustomConf($widgetId, $apiKey = null) {
-		if (is_null($apiKey)) $apiKey = $this->getLogicalId();
+		if (is_null($apiKey)) $apiKey = $this->getConfigKey();
 
 		return config::remove('customData::' . $apiKey . '::' . $widgetId, __CLASS__);
 	}
 
 	public function saveCustomConf($widgetId, $customData, $apiKey = null) {
-		if (is_null($apiKey)) $apiKey = $this->getLogicalId();
+		if (is_null($apiKey)) $apiKey = $this->getConfigKey();
 
 		return config::save('customData::' . $apiKey . '::' . $widgetId, json_encode($customData), __CLASS__);
 	}
 
 	public function updateCustomConf($widgetId, $key, $data, $apiKey = null) {
-		if (is_null($apiKey)) $apiKey = $this->getLogicalId();
+		if (is_null($apiKey)) $apiKey = $this->getConfigKey();
 
-		$customConf = $this->getCustomConf($widgetId);
+		$customConf = $this->getCustomConf($widgetId, $apiKey);
 		// JCLog::debug(' == custom data ' . json_encode($customConf));
 
 		$customConf[$key] = $data;
@@ -809,7 +1367,7 @@ class JeedomConnect extends eqLogic {
 
 	public function getCustomWidget() {
 
-		$myKey = 'customData::' . $this->getConfiguration('apiKey') . '::';
+		$myKey = 'customData::' . $this->getConfigKey() . '::';
 		// JCLog::debug( 'looking for config key : ' .  myKey);
 
 		$allCustomData = config::searchKey($myKey, 'JeedomConnect');
@@ -828,19 +1386,38 @@ class JeedomConnect extends eqLogic {
 		return $result;
 	}
 
-	public function getGeneratedConfigFile($forceReload = false) {
+	/**
+	 * Generated config of the session of this object, or of $sid ('' = default session). The session
+	 * shown and the session list are added to the payload (not stored: they change without a new
+	 * generation of every session).
+	 */
+	public function getGeneratedConfigFile($forceReload = false, $sid = null) {
+		if ($sid !== null) {
+			return $this->withSession($sid, function ($eqLogic) use ($forceReload) {
+				return $eqLogic->getGeneratedConfigFile($forceReload);
+			});
+		}
+		$config = $this->readGeneratedConfigFile($forceReload);
+		if (is_array($config) && isset($config['payload']) && is_array($config['payload'])) {
+			$config['payload']['session'] = $this->getSessionId();
+			$config['payload']['sessions'] = $this->getSessionsForApp();
+		}
+		return $config;
+	}
+
+	private function readGeneratedConfigFile($forceReload) {
 
 		if ($this->getConfiguration('apiKey') == null || $this->getConfiguration('apiKey') == '') {
 			JCLog::error('¤¤¤¤¤ getGeneratedConfigFile for ApiKey EMPTY ! [' . $this->getName() . ']');
 			return null;
 		}
 
-		$config_file_path = self::$_config_dir . $this->getConfiguration('apiKey') . ".json.generated";
+		$config_file_path = self::$_config_dir . $this->getConfigKey() . ".json.generated";
 		if ($forceReload) {
 			JCLog::debug('force new config generation');
 			$this->getConfig(true, true);
 		} else {
-			$cacheConf = cache::byKey('jcConfig' . $this->getConfiguration('apiKey'))->getValue();
+			$cacheConf = cache::byKey('jcConfig' . $this->getConfigKey())->getValue();
 			if ($cacheConf != '') {
 				return json_decode($cacheConf, true);
 			}
@@ -869,9 +1446,10 @@ class JeedomConnect extends eqLogic {
 			return $newConfig;
 		}
 
-		$bkpFile = self::$_backup_dir . $apiKey . '/config-' . $apiKey . '.json';
+		$configKey = $this->getConfigKey();
+		$bkpFile = self::$_backup_dir . $apiKey . '/config-' . $configKey . '.json';
 		if (file_exists($bkpFile)) {
-			$fileConfigRestore = self::$_config_dir . $apiKey . '.json';
+			$fileConfigRestore = self::$_config_dir . $configKey . '.json';
 
 			JCLog::debug('trying to restore bkp file from ' . $bkpFile . ' to ' . $fileConfigRestore);
 			$configFile = file_get_contents($bkpFile);
@@ -885,9 +1463,9 @@ class JeedomConnect extends eqLogic {
 	}
 
 
-	public function getGeneratedWidget($widgetId = null, $_force = false) {
+	public function getGeneratedWidget($widgetId = null, $_force = false, $sid = null) {
 
-		$conf = $this->getGeneratedConfigFile($_force);
+		$conf = $this->getGeneratedConfigFile($_force, $sid);
 
 		if (!key_exists('payload', $conf) || !key_exists('widgets', $conf['payload'])) {
 			JCLog::warning('bad configuration file, no payload nor widgets');
@@ -993,13 +1571,23 @@ class JeedomConnect extends eqLogic {
 		return false;
 	}
 
+	public function isWidgetIncludedInAnySession($widgetId) {
+		foreach ($this->getSessions() as $session) {
+			$included = $this->withSession($session['id'], function ($eqLogic) use ($widgetId) {
+				return $eqLogic->isWidgetIncluded($widgetId);
+			});
+			if ($included) return true;
+		}
+		return false;
+	}
+
 	public static function getWidgetCountByEq($widgetId) {
 
 		$nb = 0;
 		$names = array();
 
 		foreach (JeedomConnect::getAllJCequipment() as $eqLogic) {
-			if ($eqLogic->isWidgetIncluded($widgetId)) {
+			if ($eqLogic->isWidgetIncludedInAnySession($widgetId)) {
 				$nb++;
 				$names[] = $eqLogic->getName();
 			}
@@ -1312,7 +1900,8 @@ class JeedomConnect extends eqLogic {
 	}
 
 	public function sendNotif($notifId, $data, $cmdId = null) {
-		if ($this->getConfiguration('token') == null) {
+		$hasPhone = $this->getConfiguration('token') != null;
+		if (!$hasPhone && !JeedomConnectCar::hasCarTokens($this)) {
 			JCLog::info("No token defined. Please connect your device first");
 			return;
 		}
@@ -1344,10 +1933,24 @@ class JeedomConnect extends eqLogic {
 			}
 		}
 		$data["payload"]["time"] = time();
+		// multi-Jeedom: which equipment (so which Jeedom) the message comes from, see getSourceId
+		$data["payload"]["jcSource"] = JeedomConnectUtils::getSourceId($this);
 		if ($data["type"] == "DISPLAY_NOTIF") {
 			$data = JeedomConnectUtils::getNotifData($data, $this);
 		}
 		$postData["data"] = $data;
+
+		// Android Automotive apps signed in with this equipment: notifications marked "Dans la voiture"
+		if ($data["type"] == "DISPLAY_NOTIF" && !empty($data["payload"]["car"]) && JeedomConnectCar::hasCarTokens($this)) {
+			if (!is_executable($binPath)) {
+				chmod($binPath, 0555);
+			}
+			JeedomConnectCar::sendNotif($this, $binPath, $data);
+		}
+		if (!$hasPhone) {
+			JCLog::info("No phone token defined, notification only sent to the car");
+			return;
+		}
 
 		if ($this->getConfiguration('platformOs') == 'ios' && $data["type"] == "DISPLAY_NOTIF") {
 			// JCLog::info("on passe chez ios");
@@ -1394,7 +1997,7 @@ class JeedomConnect extends eqLogic {
 
 		$pluginInfo = self::getPluginInfo();
 
-		$version = 'tag_notifBin_' . JeedomConnectUtils::isBeta(true);
+		$version = 'tag_notifBin_stable'; // single channel since 1.31.0
 		$tag = $pluginInfo[$version] ?? 'unknown';
 
 
@@ -1433,11 +2036,12 @@ class JeedomConnect extends eqLogic {
 		return $sendBin;
 	}
 
-	public function addGeofenceCmd($geofence, $coordinates) {
+	public function addGeofenceCmd($geofence) {
 		JCLog::debug("Add or update geofence cmd : " . json_encode($geofence));
 
 		$geofenceCmd = cmd::byEqLogicIdAndLogicalId($this->getId(), 'geofence_' . $geofence['identifier']);
-		if (!is_object($geofenceCmd)) {
+		$isNew = !is_object($geofenceCmd);
+		if ($isNew) {
 			$geofenceCmd = new JeedomConnectCmd();
 			$geofenceCmd->setLogicalId('geofence_' . $geofence['identifier']);
 			$geofenceCmd->setEqLogic_id($this->getId());
@@ -1445,13 +2049,28 @@ class JeedomConnect extends eqLogic {
 			$geofenceCmd->setSubType('binary');
 			$geofenceCmd->setIsVisible(1);
 		}
+		$hasMoved = false;
+		foreach (array('latitude', 'longitude', 'radius') as $key) {
+			if ($geofenceCmd->getConfiguration($key) != $geofence[$key]) $hasMoved = true;
+			$geofenceCmd->setConfiguration($key, $geofence[$key]);
+		}
 		$geofenceCmd->setName(__($geofence['extras']['name'], __FILE__));
-		$geofenceCmd->setConfiguration('latitude', $geofence['latitude']);
-		$geofenceCmd->setConfiguration('longitude', $geofence['longitude']);
-		$geofenceCmd->setConfiguration('radius', $geofence['radius']);
 		$geofenceCmd->save();
 
-		$this->setCoordinates($coordinates['latitude'], $coordinates['longitude'], $coordinates['altitude'], '', '', time());
+		if (!$isNew && !$hasMoved) return;
+
+		// state of this zone only, from the last known position (the phone also sends an ENTER event
+		// when a zone is added around it)
+		$positionCmd = $this->getCmd(null, 'position');
+		$position = is_object($positionCmd) ? explode(',', (string) $positionCmd->execCmd()) : array();
+		$state = 0;
+		if (count($position) >= 2 && is_numeric($position[0]) && is_numeric($position[1])) {
+			$dist = JeedomConnectUtils::getDistance($position[0], $position[1], $geofence['latitude'], $geofence['longitude']);
+			$state = ($dist < $geofence['radius']) ? 1 : 0;
+		} elseif (!$isNew) {
+			return;
+		}
+		if ($geofenceCmd->execCmd() !== $state) $geofenceCmd->event($state);
 	}
 
 	public function removeGeofenceCmd($geofence) {
@@ -1463,54 +2082,215 @@ class JeedomConnect extends eqLogic {
 		}
 	}
 
-	public function setCoordinates($lat, $lgt, $alt, $activity, $batteryLevel, $timestamp) {
-		$positionCmd = $this->getCmd(null, 'position');
+	/**
+	 * Location sent by the phone (GEOLOC). Every value received goes into the history of its command
+	 * (if historized), but the commands and the zones only follow what really is the current position :
+	 *  - position already old when the phone recorded it (cached by the system, the SDK may send it when
+	 *    the app is started in background), older than the last one applied, or not accurate enough :
+	 *    history only
+	 *  - position delivered late (no network) : last known position, so the commands are updated, but
+	 *    without triggering anything, and the zones don't change
+	 * A zone event (ENTER / EXIT) is applied to its zone whatever the quality of the position sent with it,
+	 * except an EXIT whose position (unless outdated) is still inside the zone : history only.
+	 *
+	 * @param array $param
+	 * @return void
+	 */
+	public function setLocation($param) {
+		$coords = $param['coords'] ?? array();
+		if (!isset($coords['latitude']) || !isset($coords['longitude'])) {
+			JCLog::debug("[GeoLoc] no coordinates received");
+			return;
+		}
+
+		$now = time();
+		list($fixTs, $recordedTs) = self::getLocationTimes($param, $now);
+
+		$activity = $param['activity']['type'] ?? '';
+		$level = $param['battery']['level'] ?? -1;
+		$accuracy = $coords['accuracy'] ?? 0;
+		$lat = $coords['latitude'];
+		$lgt = $coords['longitude'];
+
+		$lastTs = intval($this->getCache('geolocPositionTs', 0));
+		$isAccurate = $accuracy < 50 || ($activity == 'in_vehicle' && $accuracy < 400);
+		$isLate = ($now - $fixTs) > self::GEOLOC_MAX_AGE;
+
+		$rejected = null;
+		if (($recordedTs - $fixTs) > self::GEOLOC_MAX_AGE) {
+			$rejected = 'already ' . ($recordedTs - $fixTs) . 's old when recorded';
+		} elseif ($fixTs < $lastTs) {
+			$rejected = 'older than the last position (' . date('Y-m-d H:i:s', $lastTs) . ')';
+		}
+		$isOutdated = !is_null($rejected);
+		if (!$isOutdated && !$isAccurate) $rejected = 'not accurate enough (' . $accuracy . 'm)';
+
+		$mode = !is_null($rejected) ? 'history' : ($isLate ? 'silent' : 'event');
+		if ($mode == 'history') {
+			JCLog::debug('[GeoLoc] position of ' . date('Y-m-d H:i:s', $fixTs) . ' not applied : ' . $rejected);
+		} elseif ($mode == 'silent') {
+			JCLog::debug('[GeoLoc] position of ' . date('Y-m-d H:i:s', $fixTs) . ' received ' . ($now - $fixTs) . 's later : zones not updated');
+		}
+
+		// position & distance
 		$info = $lat . "," . $lgt;
 		if ($this->getConfiguration('addAltitude', false)) {
-			$info .= "," . $alt;
+			$info .= "," . ($coords['altitude'] ?? '');
 			$info .= "," . $activity;
-			$info .= "," . $batteryLevel;
+			$info .= "," . $level * 100;
 		}
-		$positionCmd->event($info, date('Y-m-d H:i:s', $timestamp));
-		$this->setGeofencesByCoordinates($lat, $lgt, $timestamp);
+		$this->setLocationCmd('position', $info, $fixTs, $mode);
+		$this->setLocationCmd('distance', JeedomConnectUtils::getDistance($lat, $lgt), $fixTs, $mode);
+		if ($mode != 'history') $this->setCache('geolocPositionTs', $fixTs);
+
+		// zones
+		$geofence = $param['geofence'] ?? null;
+		if (!is_array($geofence) || !in_array($geofence['action'] ?? '', array('ENTER', 'EXIT'))) $geofence = null;
+		if (!is_null($geofence)) {
+			$eventTs = self::getTimestamp($geofence['timestamp'] ?? null) ?: $recordedTs;
+			$geofence['ts'] = min($eventTs, $now);
+		}
+		// an EXIT is checked against its position : the accuracy as margin, none if not accurate (the position
+		// must at least be outside the radius), not checked if the position is outdated
+		$exitMargin = $isOutdated ? null : ($isAccurate ? $accuracy : 0);
+		$this->setZones($lat, $lgt, $exitMargin, $fixTs, $mode == 'event', $geofence);
+
+		// activity & battery : don't depend on the accuracy of the position
+		$mode = $isOutdated ? 'history' : ($isLate ? 'silent' : 'event');
+		if ($activity != '') $this->setLocationCmd('activity', $activity, $fixTs, $mode);
+		if ($level > -1) $this->setLocationCmd('battery', $level * 100, $fixTs, $mode);
 	}
 
-	public function setGeofencesByCoordinates($lat, $lgt, $timestamp) {
-		JCLog::debug("[setGeofencesByCoordinates] " . $lat . ' -- ' . $lgt);
+	/**
+	 * @param mixed $value ISO date or milliseconds
+	 * @return int seconds, 0 if unknown
+	 */
+	private static function getTimestamp($value) {
+		if (is_numeric($value)) return intval($value / 1000);
+		return is_string($value) ? intval(strtotime($value)) : 0;
+	}
 
+	/**
+	 * @param array $param
+	 * @param int $now
+	 * @return array time of the GPS fix, time when the phone recorded it (never in the future)
+	 */
+	private static function getLocationTimes($param, $now) {
+		$meta = $param['timestampMeta'] ?? array();
+		$systemTs = self::getTimestamp($meta['systemTime'] ?? null);
+		$recordedTs = $systemTs ?: self::getTimestamp($param['recorded_at'] ?? null);
+
+		// Android : age on the monotonic clock, the time given by the GPS chip is wrong on some devices
+		$elapsed = $meta['elapsedRealtime'] ?? 0;
+		$systemElapsed = $meta['systemClockElapsedRealtime'] ?? 0;
+		if ($systemTs && $elapsed > 0 && $systemElapsed >= $elapsed) {
+			$fixTs = $systemTs - intval(($systemElapsed - $elapsed) / 1000);
+		} else {
+			$fixTs = self::getTimestamp($param['timestamp'] ?? null) ?: ($recordedTs ?: $now);
+		}
+		return array(min($fixTs, $now), min($recordedTs ?: $fixTs, $now));
+	}
+
+	/**
+	 * @param string $logicalId
+	 * @param mixed $value
+	 * @param int $ts time of the value
+	 * @param string $mode event = normal update, silent = no scenario / listener triggered, history = history only
+	 * @return void
+	 */
+	private function setLocationCmd($logicalId, $value, $ts, $mode) {
+		$cmd = $this->getCmd(null, $logicalId);
+		if (!is_object($cmd)) return;
+
+		$date = date('Y-m-d H:i:s', $ts);
+		if ($mode == 'event') {
+			$cmd->event($value, $date);
+			return;
+		}
+
+		$cmd->addHistoryValue($value, $date);
+		if ($mode != 'silent') return;
+
+		$current = $cmd->execCmd();
+		$lastDate = $cmd->getCollectDate();
+		if ($current !== '' && $lastDate != '' && strtotime($lastDate) > $ts) return; // updated since, e.g. battery
+
+		$valueDate = ($current == $value) ? $cmd->getValueDate() : $date;
+		$cmd->setCache(array('value' => $value, 'collectDate' => $date, 'valueDate' => $valueDate));
+		event::add('cmd::update', array(
+			'cmd_id' => $cmd->getId(),
+			'value' => $value,
+			'display_value' => $value,
+			'unit' => $cmd->getUnite(),
+			'raw_unit' => $cmd->getUnite(),
+			'valueDate' => $valueDate,
+			'collectDate' => $date
+		));
+	}
+
+	/**
+	 * @param float $lat
+	 * @param float $lgt
+	 * @param float|null $exitMargin an EXIT isn't applied if the position is inside the zone by more than this, null = not checked
+	 * @param int $fixTs
+	 * @param bool $usePosition false = the position says nothing about the zones (old, late, not accurate)
+	 * @param array|null $geofence zone event : identifier, action, ts
+	 * @return void
+	 */
+	private function setZones($lat, $lgt, $exitMargin, $fixTs, $usePosition, $geofence) {
+		if (!$usePosition && is_null($geofence)) return;
+		JCLog::debug("[setZones] " . $lat . ' -- ' . $lgt . (is_null($geofence) ? '' : ' // ' . $geofence['action'] . ' ' . $geofence['identifier']));
+
+		$zonesTs = intval($this->getCache('geolocZonesTs', 0));
 		$zoneFound = null;
-		// foreach (cmd::byEqLogicId($this->getId()) as $cmd) {
+		$updated = $usePosition;
 		foreach ($this->getCmd('info') as $cmd) {
-			if (strpos(strtolower($cmd->getLogicalId()), 'geofence') !== false) {
-				$dist = JeedomConnectUtils::getDistance($lat, $lgt, $cmd->getConfiguration('latitude'), $cmd->getConfiguration('longitude'));
-				$radius = $cmd->getConfiguration('radius');
-				JCLog::trace("  -- testing " . $cmd->getName() . ' --> distance = ' . $dist . ' // radius : ' . $radius);
-				if ($dist < $radius) {
-					JCLog::trace("  ---- dist lower than radius - entering the area");
-					$zoneFound = $cmd->getName();
-					JCLog::debug("Zone found : " . $zoneFound);
-					if ($cmd->execCmd() != 1) {
-						JCLog::debug("Set 1 for geofence " . $cmd->getName());
-						$cmd->event(1, date('Y-m-d H:i:s', $timestamp));
-					}
+			if (strpos(strtolower($cmd->getLogicalId()), 'geofence') === false) continue;
+
+			$dist = JeedomConnectUtils::getDistance($lat, $lgt, $cmd->getConfiguration('latitude'), $cmd->getConfiguration('longitude'));
+			$radius = $cmd->getConfiguration('radius');
+			JCLog::trace("  -- testing " . $cmd->getName() . ' --> distance = ' . $dist . ' // radius : ' . $radius);
+			$zoneTs = intval($cmd->getCache('geolocTs', 0)); // last event applied to this zone
+			$eventDone = false;
+
+			if (!is_null($geofence) && $cmd->getLogicalId() == 'geofence_' . $geofence['identifier']) {
+				$state = ($geofence['action'] == 'ENTER') ? 1 : 0;
+				$date = date('Y-m-d H:i:s', $geofence['ts']);
+				if ($geofence['ts'] < max($zonesTs, $zoneTs)) {
+					JCLog::debug("[GeoLoc] " . $geofence['action'] . ' of ' . $date . ' not applied to ' . $cmd->getName() . ' : older than its current state');
+					$cmd->addHistoryValue($state, $date);
+				} elseif ($state == 0 && !is_null($exitMargin) && ($dist + $exitMargin) < $radius) {
+					JCLog::debug("[GeoLoc] EXIT of " . $date . ' not applied to ' . $cmd->getName() . ' : the position is inside');
+					$cmd->addHistoryValue($state, $date);
 				} else {
-					JCLog::trace("  ---- dist greater than radius - not in this area");
-					if ($cmd->execCmd() !== 0) {
-						JCLog::debug("Set 0 for geofence " . $cmd->getName());
-						$cmd->event(0, date('Y-m-d H:i:s', $timestamp));
-					}
+					JCLog::debug("Set " . $state . " for geofence " . $cmd->getName() . ' (' . $geofence['action'] . ' event)');
+					$cmd->setCache('geolocTs', $geofence['ts']);
+					$cmd->event($state, $date);
+					$eventDone = true;
+					$updated = true;
 				}
 			}
+
+			if (!$eventDone && $usePosition && $fixTs >= $zoneTs) {
+				$state = ($dist < $radius) ? 1 : 0;
+				if ($cmd->execCmd() !== $state) {
+					JCLog::debug("Set " . $state . " for geofence " . $cmd->getName());
+					$cmd->event($state, date('Y-m-d H:i:s', $fixTs));
+				}
+			}
+
+			if ($cmd->execCmd() == 1) {
+				$zoneFound = $cmd->getName();
+				JCLog::debug("Zone found : " . $zoneFound);
+			}
 		}
+		if ($usePosition) $this->setCache('geolocZonesTs', $fixTs);
+		if (!$updated) return;
 
 		$zoneTxt = cmd::byEqLogicIdAndLogicalId($this->getId(), 'currentGeolocTxt');
 		if (is_object($zoneTxt)) {
 			!is_null($zoneFound) ? $zoneTxt->event($zoneFound) : $zoneTxt->event(__('Hors zone', __FILE__));
 		}
-
-		$distToDefault = JeedomConnectUtils::getDistance($lat, $lgt);
-		$cmdDistance = $this->getCmd(null, 'distance');
-		if (is_object($cmdDistance)) $cmdDistance->event($distToDefault);
 	}
 
 	public function preInsert() {
@@ -1552,20 +2332,14 @@ class JeedomConnect extends eqLogic {
 		}
 
 		if ($this->getConfiguration('pwdChanged') == 'true') {
-			$confStd = $this->getConfig();
-			$configVersion = $confStd['payload']['configVersion'] + 1;
-			JCLog::debug(' saving new conf after password changed -- updating configVersion to ' . $configVersion);
-
-			//update configVersion in the file
-			$confStd['payload']['configVersion'] =  $configVersion;
-			$this->saveConfig($confStd);
-
-			//update configVersion in the equipment configuration
-			$this->setConfiguration('configVersion', $configVersion);
+			JCLog::debug(' saving new conf after password changed');
 			$this->setConfiguration('pwdChanged',  'false');
 			$this->save(true);
 
-			$this->getConfig(true, true);
+			// the password is in the generated config of every session
+			$this->forEachSession(function ($eqLogic) {
+				$eqLogic->generateNewConfigVersion('password');
+			});
 		}
 
 		if ($this->getConfiguration('hideBattery')) {
@@ -1649,6 +2423,29 @@ class JeedomConnect extends eqLogic {
 	public static function preConfig_longitude($value) {
 		return preg_replace('/[^0-9.,]/', '', $value);
 	}
+
+	/**
+	 * Port de l'API go2rtc (Go2rtc::getPort) : vide = 1984 ; refusé s'il est
+	 * invalide ou s'il est celui du pont WebRTC (Go2rtc::getBridgePort, 1985
+	 * par défaut, en écoute sur 127.0.0.1).
+	 */
+	public static function preConfig_go2rtcPort($value) {
+		$value = trim((string) $value);
+		if ($value === '') {
+			return Go2rtc::DEFAULT_PORT;
+		}
+		if (!ctype_digit($value) || intval($value) < 1 || intval($value) > 65535) {
+			throw new Exception(__('Port go2rtc invalide : ', __FILE__) . $value);
+		}
+		if (intval($value) == Go2rtc::getBridgePort()) {
+			throw new Exception(sprintf(__('Le port %d est déjà utilisé par le pont WebRTC du plugin, choisissez-en un autre pour go2rtc', __FILE__), intval($value)));
+		}
+		return intval($value);
+	}
+
+	public static function postConfig_go2rtcPort($value) {
+		Go2rtc::applyPortChange();
+	}
 	/**
 	 * ensure userImgPath doesn't start with / and ends with /
 	 */
@@ -1671,6 +2468,9 @@ class JeedomConnect extends eqLogic {
 		@unlink(self::$_qr_dir . $apiKey . '.png');
 		@unlink(self::$_config_dir . $apiKey . ".json");
 		@unlink(self::$_config_dir . $apiKey . ".json.generated");
+		foreach (glob(self::$_config_dir . $apiKey . '-*.json*') ?: array() as $sessionFile) {
+			@unlink($sessionFile);
+		}
 		@unlink(self::$_notif_dir . $apiKey . ".json");
 		JeedomConnectUtils::delTree(self::$_backup_dir . $apiKey);
 
@@ -1782,9 +2582,44 @@ class JeedomConnect extends eqLogic {
 		}
 	}
 
-	public function checkEqAndUpdateConfig($widgetId) {
+	/**
+	 * checkAllEquimentsAndUpdateConfig for several widgets changed at once
+	 * (command replacement): one new configuration version per equipment /
+	 * session showing any of them, not one per widget.
+	 *
+	 * @param array $widgetIds
+	 */
+	public static function checkAllEquimentsAndUpdateConfigs($widgetIds) {
+		$ids = array_map('intval', $widgetIds);
+		/** @var JeedomConnect $eqLogic */
+		foreach (JeedomConnect::getAllJCequipment() as $eqLogic) {
+			$eqLogic->forEachSession(function ($eq) use ($ids) {
+				$conf = $eq->getGeneratedConfigFile();
+				if (!$conf) return;
+				foreach ($conf['payload']['widgets'] as $widget) {
+					if (in_array(intval($widget['id']), $ids, true)) {
+						$eq->generateNewConfigVersion('widgets');
+						return;
+					}
+				}
+			});
+			$external = $eqLogic->getExternalWidgetIds();
+			if (count(array_intersect($ids, $external)) > 0) {
+				$eqLogic->saveExternalWidgets($external);
+			}
+		}
+	}
 
-		JCLog::debug('Checking if widget ' . $widgetId . ' exist on equipment "' . $this->getName() . '" [' . $this->getConfiguration('apiKey') . ']');
+	public function checkEqAndUpdateConfig($widgetId) {
+		$this->forEachSession(function ($eqLogic) use ($widgetId) {
+			$eqLogic->checkSessionAndUpdateConfig($widgetId);
+		});
+		$this->checkExternalAndUpdateConfig($widgetId);
+	}
+
+	public function checkSessionAndUpdateConfig($widgetId) {
+
+		JCLog::debug('Checking if widget ' . $widgetId . ' exist on equipment "' . $this->getName() . '" [' . $this->getConfigKey() . ']');
 
 		$conf = $this->getGeneratedConfigFile();
 		$exist = false;
@@ -1811,16 +2646,15 @@ class JeedomConnect extends eqLogic {
 
 	public function generateNewConfigVersion($widgetId = 'widgets') {
 		$confStd = $this->getConfig();
-		$configVersion = $confStd['payload']['configVersion'] + 1;
-		JCLog::debug($widgetId . ' found in the current equipment -- updating configVersion to ' . $configVersion);
+		$configVersion = $this->getNextConfigVersion($confStd['payload']['configVersion'] ?? 0);
+		JCLog::debug($widgetId . ' found in the current equipment -- updating configVersion to ' . $configVersion . ' [' . $this->getConfigKey() . ']');
 
 		//update configVersion in the file
 		$confStd['payload']['configVersion'] =  $configVersion;
 		$this->saveConfig($confStd);
 
-		//update configVersion in the equipment configuration
-		$this->setConfiguration('configVersion', $configVersion);
-		$this->save(true);
+		//update configVersion in the equipment configuration (saved)
+		$this->setConfigVersion($configVersion);
 
 		JCLog::debug('Renewing the version of the widgets configuration');
 		$this->getConfig(true, true);
@@ -1914,21 +2748,15 @@ class JeedomConnect extends eqLogic {
 
 	public function resetConfigFile() {
 		JCLog::debug('reseting configuration for equipment "' . $this->getName() . '" [' . $this->getConfiguration('apiKey') . ']');
-		$this->saveConfig(self::$_initialConfig);
-		$this->cleanCustomData();
+		$this->forEachSession(function ($eqLogic) {
+			$eqLogic->saveConfig(self::$_initialConfig);
+			$eqLogic->cleanCustomData();
+		});
 	}
 
 	public static function getPluginInfo() {
-
-		$pluginInfo = json_decode(file_get_contents(self::$_plugin_info_dir . 'version.json'), true);
-		$branchInfo = array(
-			"typeVersion" => JeedomConnectUtils::isBeta(true),
-			"enrollment" => "https://jeedomconnect-team.github.io/jc-doc/docs/documentation/faq#qBeta"
-		);
-
-		$result = array_merge($pluginInfo, $branchInfo);
-
-		return $result;
+		// single channel since 1.31.0: no more "typeVersion" (beta / stable) nor beta enrollment link
+		return json_decode(file_get_contents(self::$_plugin_info_dir . 'version.json'), true);
 	}
 
 	public static function displayMessageInfo() {
@@ -1937,11 +2765,6 @@ class JeedomConnect extends eqLogic {
 
 		$apkVersionRequired = $pluginInfo['require'];
 		message::add('JeedomConnect',  'Ce plugin nécessite d\'utiliser l\'application en version minimum : ' . $apkVersionRequired . '. Si nécessaire, pensez à mettre à jour votre application depuis votre Store');
-
-		if ($pluginInfo['typeVersion'] == 'beta') {
-			$enrollmentLink = htmlentities('<a href="' . $pluginInfo['enrollment'] . '" target="_blank">en cliquant ici</a>');
-			message::add('JeedomConnect',  'Si ça n\'est pas déjà fait, pensez à vous inscrire dans le programme beta-testeur de l\'application sur le Store : ' . $enrollmentLink);
-		}
 	}
 
 
@@ -2099,7 +2922,7 @@ class JeedomConnect extends eqLogic {
 			// JCLog::debug('checking control ID : ' . $widgetId);
 
 			// get the widget conf from generated file of the current eqlogic
-			$widget = $eqLogic->getGeneratedWidget($widgetId);
+			$widget = $eqLogic->getGeneratedWidget($widgetId, false, '');
 			// JCLog::debug('getting widget : ' . json_encode($widget));
 
 			// if there is no result -> continue
@@ -2148,9 +2971,7 @@ class JeedomConnect extends eqLogic {
 
 	public static function getConfigForCommunity($str = true) {
 
-		$pluginType = JeedomConnectUtils::isBeta(true);
-
-		$infoPlugin = '<b>Version JC</b> : ' . config::byKey('version', 'JeedomConnect', '#NA#') . ' ' . $pluginType  . '<br/>';
+		$infoPlugin = '<b>Version JC</b> : ' . config::byKey('version', 'JeedomConnect', '#NA#') . '<br/>';
 
 		$infoPlugin .= '<b>Version OS</b> : ' .  system::getDistrib() . ' ' . system::getOsVersion() . '<br/>';
 
@@ -2171,9 +2992,10 @@ class JeedomConnect extends eqLogic {
 			$versionAppConfig = $eqLogic->getConfiguration('appVersion');
 			$versionAppTypeConfig = $eqLogic->getConfiguration('appTypeVersion');
 			$buildVersion = $eqLogic->getConfiguration('buildVersion');
-			$warn = ($versionAppTypeConfig != '' && $versionAppTypeConfig != $pluginType) ? ' <i class="fas fa-exclamation-triangle" style="color:red"></i> ' : '';
+			// single channel since 1.31.0: only an app of the former beta channel is still flagged
+			$oldBeta = ($versionAppTypeConfig == 'beta') ? ' (ancienne bêta)' : '';
 			$buildVersionApp = ($buildVersion != '') ? ' (' . $buildVersion . ')' : '';
-			$versionApp = $versionAppConfig != '' ? 'v' . $versionAppConfig . $buildVersionApp . ' ' . $versionAppTypeConfig . $warn  : $versionAppConfig;
+			$versionApp = $versionAppConfig != '' ? 'v' . $versionAppConfig . $buildVersionApp . $oldBeta : $versionAppConfig;
 
 			$connexionType = $eqLogic->getConfiguration('useWs') == '1' ? 'ws'  : '';
 			$withPolling = $eqLogic->getConfiguration('polling') == '1' ? 'polling'  : '';
@@ -2748,13 +3570,9 @@ class JeedomConnectCmd extends cmd {
 				}
 
 				if ($hasChange) {
-					$configVersion = $conf['payload']['configVersion'] + 1;
-					$conf['payload']['configVersion'] =  $configVersion;
 					JCLog::debug("saving new conf => " . json_encode($conf));
 					$eqLogic->saveConfig($conf);
-					$eqLogic->getConfig(true, true);
-					$eqLogic->setConfiguration('configVersion', $configVersion);
-					$eqLogic->save();
+					$eqLogic->generateNewConfigVersion('display_menu');
 				} else {
 					JCLog::debug("nothing to change...");
 				}
