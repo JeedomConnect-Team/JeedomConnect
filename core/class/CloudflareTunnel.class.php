@@ -37,7 +37,10 @@ class CloudflareTunnel {
 	const MANAGED_TUNNEL_ROUTE_URL = 'https://turn.jeedomconnect.stream/tunnel/route';
 	const MANAGED_TUNNEL_STATUS_URL = 'https://turn.jeedomconnect.stream/tunnel/status';
 
-	const CLOUDFLARED_TAG = '2026.8.2';
+	// Version installée par install() (seulement quand le binaire est
+	// absent) : le démon tourne en --no-autoupdate, c'est donc la seule
+	// voie de mise à jour du binaire.
+	const CLOUDFLARED_TAG = '2026.12.2';
 
 	public static $_bin_dir = __DIR__ . '/../../resources/cloudflared/';
 
@@ -273,7 +276,13 @@ class CloudflareTunnel {
 		// vit côté API Cloudflare, mise à jour par le service VPS géré à
 		// chaque registerRoute()/unregisterRoute(), sans jamais avoir à
 		// redémarrer ce démon pour une simple modification de routage.
-		$cmd = escapeshellarg(self::getBinaryPath()) . ' tunnel run --token ' . escapeshellarg($token);
+		// --no-autoupdate : sans lui, cloudflared se met à jour tout seul
+		// (une fois par jour), remplace son binaire puis S'ARRÊTE en
+		// comptant sur un gestionnaire de services (systemd) pour le
+		// relancer - rien ne le faisait ici, tunnel coupé pendant des
+		// semaines (2026-10-29, erreur Cloudflare 1033). watchdog() relance
+		// aussi le démon s'il s'arrête pour une autre raison.
+		$cmd = escapeshellarg(self::getBinaryPath()) . ' tunnel --no-autoupdate run --token ' . escapeshellarg($token);
 		$pidFile = self::getPidFile();
 		exec($cmd . ' >> ' . log::getPathToLog('JeedomConnect_cloudflared') . ' 2>&1 & echo $! > ' . escapeshellarg($pidFile));
 
@@ -302,7 +311,9 @@ class CloudflareTunnel {
 			system::kill($pid);
 			@unlink($pid_file);
 		}
-		system::kill('cloudflared tunnel run');
+		// 'cloudflared tunnel' (sans 'run') : couvre aussi un démon lancé
+		// avant l'ajout de --no-autoupdate (... tunnel run ...).
+		system::kill('cloudflared tunnel');
 		sleep(1);
 	}
 
@@ -333,5 +344,25 @@ class CloudflareTunnel {
 		} finally {
 			unset($lock);
 		}
+	}
+
+	/**
+	 * Appelé par JeedomConnect::cron5() : relance cloudflared s'il ne
+	 * tourne plus alors que l'installation a un tunnel (jeton présent).
+	 * Sans ça, seuls registerRoute() et le bouton "Redémarrer le tunnel"
+	 * le démarraient : un arrêt (plantage, redémarrage de la box, ancienne
+	 * mise à jour automatique) coupait les widgets tunnelés jusqu'à la
+	 * prochaine sauvegarde d'un widget webview.
+	 */
+	public static function watchdog() {
+		if (config::byKey('cloudflareTunnelToken', 'JeedomConnect', '') == '') {
+			return;
+		}
+		$info = self::info();
+		if ($info['state'] == 'ok') {
+			return;
+		}
+		JCLog::warning('cloudflared ne tourne plus, relance');
+		self::ensureStarted(false);
 	}
 }
