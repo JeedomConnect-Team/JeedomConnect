@@ -203,6 +203,15 @@ class JeedomConnect extends eqLogic {
 		}
 	}
 
+	public static function cron5() {
+		// Tunnel des widgets webview : relancé s'il s'est arrêté.
+		try {
+			CloudflareTunnel::watchdog();
+		} catch (Exception $e) {
+			JCLog::warning('cron5 cloudflared : ' . $e->getMessage());
+		}
+	}
+
 	public static function cronDaily() {
 		// Identifiants TURN propres à go2rtc (25 h) : renouvelés chaque nuit.
 		try {
