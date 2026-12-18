@@ -733,7 +733,7 @@ try {
 	}
 
 	// multi-session: layouts of one equipment; the app shows one of them and switches itself
-	if (in_array(init('action'), array('getSessions', 'addSession', 'renameSession', 'removeSession'))) {
+	if (in_array(init('action'), array('getSessions', 'addSession', 'renameSession', 'removeSession', 'showSession'))) {
 		/** @var JeedomConnect $eqLogic */
 		$eqLogic = JeedomConnect::byId(init('eqId'));
 		if (!is_object($eqLogic)) {
@@ -753,6 +753,10 @@ try {
 				break;
 			case 'removeSession':
 				$eqLogic->removeSession((string) init('sessionId', ''));
+				break;
+			case 'showSession':
+				// the phone gets the new config at its next GET_EVENTS (or after WELCOME when it comes back)
+				$eqLogic->setActiveSession((string) init('sessionId', ''));
 				break;
 		}
 		$eqLogic->setSession(null);

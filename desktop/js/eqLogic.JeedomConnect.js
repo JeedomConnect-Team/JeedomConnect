@@ -92,6 +92,7 @@ function jcRenderSessions(selected) {
 
 function jcRefreshSessionButtons() {
     $('#jcSession-remove').toggle(jcSelectedSession() !== '');
+    $('#jcSession-show').toggle(jcSessions.sessions.length > 1 && jcSelectedSession() !== jcSessions.active);
     const active = jcSessionById(jcSessions.active);
     $('#jcSession-active').text((jcSessions.sessions.length > 1 && active) ? "Affichée dans l'application : " + active.name : '');
 }
@@ -148,6 +149,18 @@ $('#jcSession-remove').on('click', function () {
         }]
     }, function () {
         jcSessionsAjax({ action: 'removeSession', sessionId: session.id, selected: '' });
+    });
+});
+
+// the phone switches at its next exchange with Jeedom (at once while the app is open)
+$('#jcSession-show').on('click', function () {
+    const session = jcSessionById(jcSelectedSession());
+    if (!session) return;
+    jcSessionsAjax({ action: 'showSession', sessionId: session.id, selected: session.id }, function () {
+        $('#div_alert').showAlert({
+            message: "Session " + jcEscape(session.name) + " affichée dans l'application (dès que l'application est ouverte)",
+            level: 'success'
+        });
     });
 });
 

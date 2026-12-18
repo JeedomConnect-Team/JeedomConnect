@@ -701,6 +701,7 @@ class JeedomConnect extends eqLogic {
 		JCLog::info('Session "' . $this->getSessionName($sid) . '" shown on ' . $this->getName());
 		$this->setConfiguration('jcActiveSession', $sid);
 		$this->save(true);
+		$this->checkAndUpdateCmd(self::SESSION_INFO_CMD, $this->getSessionName($sid));
 	}
 
 	public function getSessionName($sid = null) {
@@ -709,6 +710,74 @@ class JeedomConnect extends eqLogic {
 			if ($session['id'] === $sid) return $session['name'];
 		}
 		return $sid;
+	}
+
+	/** logicalIds of the commands "Session" (action, select) and "Session affichée" (info) */
+	const SESSION_CMD = 'setSession';
+	const SESSION_INFO_CMD = 'activeSession';
+	/** key of the default session in the list of the "Session" command (its id '' can't be a select key) */
+	const DEFAULT_SESSION_KEY = 'main';
+
+	/**
+	 * Session of a value given to the "Session" command: its list key (session id, 'main' = default
+	 * session) or, for scenarios, a session name (case and spaces ignored); null if none
+	 */
+	public function findSessionId($value) {
+		$value = trim((string) $value);
+		if ($value === '' || $value === self::DEFAULT_SESSION_KEY) return '';
+		if ($this->hasSession($value)) return $value;
+		$normalize = function ($text) {
+			return mb_strtolower(preg_replace('/\s+/', '', (string) $text));
+		};
+		foreach ($this->getSessions() as $session) {
+			if ($normalize($session['name']) === $normalize($value)) return $session['id'];
+		}
+		return null;
+	}
+
+	/**
+	 * Commands "Session" (action, select: makes the app show that session, e.g. from a scenario) and
+	 * "Session affichée" (info: name of the session shown). The list follows the sessions: called
+	 * when they change and at every save of the equipment (creates them on existing equipments).
+	 */
+	public function updateSessionCmds() {
+		if ($this->isWidgetMap() || $this->getId() == '') return;
+
+		$info = $this->getCmd('info', self::SESSION_INFO_CMD);
+		if (!is_object($info)) {
+			$info = new JeedomConnectCmd();
+			$info->setLogicalId(self::SESSION_INFO_CMD);
+			$info->setEqLogic_id($this->getId());
+			$info->setName(__('Session affichée', __FILE__));
+			$info->setType('info');
+			$info->setSubType('string');
+			$info->setIsVisible(0);
+			$info->setOrder(14);
+			$info->save();
+		}
+
+		$listValue = implode(';', array_map(function ($session) {
+			$key = ($session['id'] === '') ? self::DEFAULT_SESSION_KEY : $session['id'];
+			return $key . '|' . str_replace(array('|', ';'), ' ', $session['name']);
+		}, $this->getSessions()));
+		$action = $this->getCmd('action', self::SESSION_CMD);
+		if (!is_object($action)) {
+			$action = new JeedomConnectCmd();
+			$action->setLogicalId(self::SESSION_CMD);
+			$action->setEqLogic_id($this->getId());
+			$action->setName(__('Session', __FILE__));
+			$action->setType('action');
+			$action->setSubType('select');
+			$action->setIsVisible(0);
+			$action->setOrder(15);
+		}
+		if ($action->getId() == '' || $action->getConfiguration('listValue') !== $listValue) {
+			$action->setConfiguration('listValue', $listValue);
+			$action->save();
+		}
+
+		$sid = (string) $this->getConfiguration('jcActiveSession', '');
+		$this->checkAndUpdateCmd(self::SESSION_INFO_CMD, $this->getSessionName($this->hasSession($sid) ? $sid : ''));
 	}
 
 	/** Identifies a layout: config file names, generated config cache, custom data keys */
@@ -906,6 +975,7 @@ class JeedomConnect extends eqLogic {
 		$this->withSession(null, function ($eqLogic) {
 			$eqLogic->generateNewConfigVersion('sessions');
 		});
+		$this->updateSessionCmds();
 	}
 
 	/** Files and custom data of one layout (config key) */
@@ -2382,6 +2452,8 @@ class JeedomConnect extends eqLogic {
 		if ($this->getConfiguration('platformOs') != '') {
 			$this->createCommands($this->getConfiguration('platformOs'));
 		}
+		// multi-session: "Session" / "Session affichée", their list follows the sessions
+		$this->updateSessionCmds();
 
 		$confCmd = $this->getConfiguration('cmdInShortcut');
 		$cmd_ids = ($confCmd != '') ? explode(",", $confCmd) : array();
@@ -3743,6 +3815,16 @@ class JeedomConnectCmd extends cmd {
 				} elseif ($eqLogic->getConfiguration('platformOs') == 'android') {
 					$eqLogic->sendNotif($this->getLogicalId(), array('type' => 'ACTIONS', 'payload' => $payload), $this->getId());
 				}
+				break;
+
+			case JeedomConnect::SESSION_CMD:
+				// multi-session: the app shows that session (at once while it is open, else when it comes back)
+				$sid = $eqLogic->findSessionId($_options['select'] ?? '');
+				if ($sid === null) {
+					JCLog::error('Session inconnue : "' . ($_options['select'] ?? '') . '" [' . $eqLogic->getName() . ']');
+					return;
+				}
+				$eqLogic->setActiveSession($sid);
 				break;
 
 			default:
