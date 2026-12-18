@@ -2418,10 +2418,10 @@ class JeedomConnect extends eqLogic {
 	}
 
 	public static function preConfig_latitude($value) {
-		return preg_replace('/[^0-9.,]/', '', $value);
+		return preg_replace('/(?!^)-|[^0-9.,-]/', '', trim($value));
 	}
 	public static function preConfig_longitude($value) {
-		return preg_replace('/[^0-9.,]/', '', $value);
+		return preg_replace('/(?!^)-|[^0-9.,-]/', '', trim($value));
 	}
 
 	/**
