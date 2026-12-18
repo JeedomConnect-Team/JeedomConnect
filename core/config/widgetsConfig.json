@@ -1210,6 +1210,24 @@
 					"name": "Affichage bloc",
 					"category": "binary",
 					"description": "Affichage du résumé sur plusieurs lignes"
+				},
+				{
+					"id": "modernSummary",
+					"name": "Présentation (style moderne)",
+					"required": false,
+					"category": "stringList",
+					"defaultChoice": "chips",
+					"choices": [
+						{
+							"id": "chips",
+							"name": "Puces"
+						},
+						{
+							"id": "boxes",
+							"name": "Cases"
+						}
+					],
+					"description": "Affichage des résumés avec l'apparence moderne des widgets"
 				}
 			]
 		},
