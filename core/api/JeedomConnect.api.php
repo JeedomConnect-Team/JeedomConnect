@@ -102,11 +102,22 @@ try {
   }
 
   return sendAnswer($isWsConnexion, $jsonrpc, $result);
-} catch (Exception $e) {
+} catch (Throwable $e) {
+  // Throwable, not only Exception: a PHP Error (TypeError...) used to end the request with a 500 and
+  // no answer at all (the app waited forever, the websocket daemon retried 3 times then gave up)
 
-  if ($skipLog) JCLog::debug('[' . $connexionType . '] Request Received ' . JeedomConnectUtils::hideSensitiveData($jsonData, 'receive'));
+  if ($skipLog) JCLog::debug('[' . ($connexionType ?? 'API') . '] Request Received ' . JeedomConnectUtils::hideSensitiveData($jsonData, 'receive'));
+  if (!($e instanceof Exception)) {
+    JCLog::error('[' . ($connexionType ?? 'API') . '] ' . ($method ?? '?') . ' : ' . get_class($e) . ' ' . $e->getMessage()
+      . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')');
+  }
 
-  $result = apiHelper::raiseException($e->getMessage(), $method);
-  // JCLog::error('['. $connexionType. '] Send ' . $method . ' -> ' . json_encode($result));
+  $result = apiHelper::raiseException($e->getMessage(), $method ?? '');
+  // websocket: the daemon only forwards a message with the equipment api key, and the app matches
+  // the answer to its request by id (an exception used to be dropped by the daemon)
+  if ($isWsConnexion) {
+    $result['id'] = $messageId ?? null;
+    $result['eqApiKey'] = $apiKey ?? null;
+  }
   return sendAnswer($isWsConnexion, $jsonrpc, $result);
 }

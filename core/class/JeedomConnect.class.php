@@ -3020,7 +3020,7 @@ class JeedomConnect extends eqLogic {
 				$cmdIds = array_unique(array_filter($cmdIds, 'strlen'));
 				$cmdData = JeedomConnectUtils::getCmdValues($cmdIds);
 
-				$deviceConfig = JeedomConnectDeviceControl::getDeviceConfig($widget, $cmdData['data']);
+				$deviceConfig = JeedomConnectDeviceControl::safeDeviceConfig($widget, $cmdData['data']);
 				if ($deviceConfig != null) {
 					$result[] =  $deviceConfig;
 				}
