@@ -50,7 +50,7 @@ class JeedomConnectDeviceControl {
 
             foreach ($activeControlIds as $deviceId) {
                 if (($widgetIndex = array_search($deviceId, array_column($widgets, 'id'))) !== false) {
-                    $deviceConfig = self::getDeviceConfig($widgets[$widgetIndex], $cmdData['data']);
+                    $deviceConfig = self::safeDeviceConfig($widgets[$widgetIndex], $cmdData['data']);
                     if ($deviceConfig != null) {
                         $devices[] =  $deviceConfig;
                     } else {
@@ -62,7 +62,7 @@ class JeedomConnectDeviceControl {
             }
         } else {
             foreach ($widgets as $widget) {
-                $deviceConfig = self::getDeviceConfig($widget, null);
+                $deviceConfig = self::safeDeviceConfig($widget, null);
                 if ($deviceConfig != null) {
                     $devices[] =  $deviceConfig;
                 }
@@ -78,6 +78,20 @@ class JeedomConnectDeviceControl {
         });
 
         return array("devices" => $devices);
+    }
+
+    /**
+     * getDeviceConfig, but a PHP error on one widget (incomplete or unusual config) only leaves
+     * that widget out instead of ending the whole request with a 500
+     */
+    public static function safeDeviceConfig($widget, $cmdData) {
+        try {
+            return self::getDeviceConfig($widget, $cmdData);
+        } catch (Throwable $e) {
+            JCLog::warning('Device Controls - widget ' . ($widget['id'] ?? '?') . ' (' . ($widget['type'] ?? '?') . ') left out : '
+                . $e->getMessage() . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')');
+            return null;
+        }
     }
 
 
@@ -167,7 +181,7 @@ class JeedomConnectDeviceControl {
 
             case 'generic-action-other':
                 $device['icon'] = 'ic_fluent_filmstrip_play_24_regular';
-                $device['action'] = JeedomConnectUtils::getActionCmd($widget['actions'][0]); // we only consider the first action
+                $device['action'] = JeedomConnectUtils::getActionCmd($widget['actions'][0] ?? null); // we only consider the first action
                 break;
 
             case 'generic-info-binary':

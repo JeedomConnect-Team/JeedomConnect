@@ -614,9 +614,28 @@ class JeedomConnectCar {
      * @param array $widget widget config
      * @param array|null $cmdData null if states are not needed
      * @param array|null $context folders: members (ids) and built (id => device of the members)
-     * @return array|null
+     * @return array|null null when the widget isn't usable in the car, or failed (logged once per request)
      */
     private static function getCarDevice($widget, $cmdData, $context = null) {
+        try {
+            return self::buildCarDevice($widget, $cmdData, $context);
+        } catch (Throwable $e) {
+            // one widget with an unusual config must not take the whole car configuration down
+            // (a PHP Error is not an Exception: it ended GET_CAR_CONFIG / GET_CAR_EVENTS with a 500)
+            $key = strval($widget['id'] ?? '?');
+            if (!isset(self::$_failedWidgets[$key])) {
+                self::$_failedWidgets[$key] = true;
+                JCLog::warning('car - widget ' . $key . ' (' . ($widget['type'] ?? '?') . ') left out : '
+                    . $e->getMessage() . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')');
+            }
+            return null;
+        }
+    }
+
+    /** widgets already reported by getCarDevice (GET_CAR_EVENTS recomputes every 5 s in one request) */
+    private static $_failedWidgets = array();
+
+    private static function buildCarDevice($widget, $cmdData, $context = null) {
         $type = $widget['type'];
         if (!in_array($type, self::$_folderTypes) && !in_array($type, self::$_carOnlyTypes)) {
             $control = JeedomConnectDeviceControl::getDeviceConfig($widget, $cmdData);

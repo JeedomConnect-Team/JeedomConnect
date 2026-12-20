@@ -1216,7 +1216,16 @@ class JeedomConnectUtils {
         $expression = str_replace("#room#", self::getRoomName($widget), $expression);
         $myExp = jeedom::fromHumanReadable($expression);
         $return['evaluate'] = scenarioExpression::setTags($myExp, $scenario, true);
-        $return['result'] = evaluate($return['evaluate']);
+        try {
+            $return['result'] = evaluate($return['evaluate']);
+        } catch (Throwable $e) {
+            // the core only catches Exception: a name such as « Salon + cuisine » whose parts become
+            // strings makes Symfony throw a TypeError (string + string), which used to end the
+            // request with a 500 (car configuration, Device Controls). Keep the name as written.
+            JCLog::debug('expression not evaluated, kept as is : ' . $expression . ' => ' . $e->getMessage());
+            $return['result'] = $expression;
+        }
+        if (!is_scalar($return['result'])) $return['result'] = $expression;
         $return['correct'] = 'ok';
         if (trim($return['result']) == trim($return['evaluate'])) {
             $return['correct'] = 'nok';
@@ -1231,7 +1240,16 @@ class JeedomConnectUtils {
         return is_object($roomObjet) ? $roomObjet->getName() : 'Aucun';
     }
 
+    /**
+     * Action payload of a widget action cmd (execCmd + options + challenge)
+     *
+     * @param array|null $action widget action ('id', 'options', 'confirm', 'secure', 'pwd')
+     * @return array|null null when the widget has no command there (optional command not set)
+     */
     public static function getActionCmd($action) {
+        // key_exists on null is a TypeError on PHP 8: one widget without one of its commands made
+        // the whole car configuration / Device Controls list fail with a 500
+        if (!is_array($action) || ($action['id'] ?? null) === null || $action['id'] === '') return null;
         $res = array(
             'action' => 'execCmd',
             'cmdId' =>  $action['id']
