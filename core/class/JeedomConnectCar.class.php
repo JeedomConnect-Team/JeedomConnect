@@ -445,13 +445,14 @@ class JeedomConnectCar {
 
     private static $_typeGroups = array(
         'lights' => array('Lumières', array('single-light-switch', 'single-light-dim', 'single-light-color', 'group-light')),
-        'switches' => array('Switch', array('plug', 'generic-switch', 'group-plug')),
+        'switches' => array('Switch', array('plug', 'generic-switch', 'group-plug', 'component:switch')),
         'covers' => array('Volets', array('shutter', 'group-shutter')),
         'openings' => array('Ouvertures', array('frontgate', 'door', 'window', 'group-door', 'group-window')),
         'security' => array('Sécurité', array('alarm', 'pir', 'group-alarm', 'group-pir')),
         'climate' => array('Climat', array('thermostat', 'air-con', 'temperature', 'humidity')),
-        'scenarios' => array('Actions', array('scenario', 'generic-action-other')),
-        'sensors' => array('Capteurs', array('generic-info-binary', 'generic-info-numeric', 'generic-info-string', 'power', 'brightness')),
+        'scenarios' => array('Actions', array('scenario', 'generic-action-other', 'component:button')),
+        'sensors' => array('Capteurs', array('generic-info-binary', 'generic-info-numeric', 'generic-info-string', 'power', 'brightness',
+            'component:text', 'component:gauge')),
     );
 
     /** fixed type order, favorites order inside a type, the remaining types last in "other" */
@@ -460,8 +461,10 @@ class JeedomConnectCar {
         $other = array();
         foreach ($devices as $device) {
             $found = false;
+            // custom components are sorted by kind (component:button...)
+            $type = $device['widgetType'] == 'component' ? 'component:' . ($device['component'] ?? '') : $device['widgetType'];
             foreach (self::$_typeGroups as $key => $typeGroup) {
-                if (in_array($device['widgetType'], $typeGroup[1])) {
+                if (in_array($type, $typeGroup[1])) {
                     $groups[$key][] = $device['id'];
                     $found = true;
                     break;
@@ -637,7 +640,8 @@ class JeedomConnectCar {
 
     private static function buildCarDevice($widget, $cmdData, $context = null) {
         $type = $widget['type'];
-        if (!in_array($type, self::$_folderTypes) && !in_array($type, self::$_carOnlyTypes)) {
+        $carOnly = in_array($type, self::$_carOnlyTypes) || self::isCarOnlyComponent($widget);
+        if (!in_array($type, self::$_folderTypes) && !$carOnly) {
             $control = JeedomConnectDeviceControl::getDeviceConfig($widget, $cmdData);
             if ($control == null) return null;
         } else {
@@ -657,6 +661,8 @@ class JeedomConnectCar {
             'iconColor' => $control['iconColor'] ?? null,
             'mode' => 'readonly'
         );
+        // custom component (text, switch, slider, button, gauge): its kind, for the type navigation
+        if ($type == 'component') $device['component'] = strval($widget['component'] ?? '');
         if ($cmdData !== null) {
             $device['carIcon'] = self::getCarIcon($widget, $cmdData);
         }
@@ -943,6 +949,36 @@ class JeedomConnectCar {
             case 'event':
                 $event = $val('eventInfo');
                 $device['statusText'] = ($event === null || $event === '') ? null : strval($event);
+                break;
+
+            case 'component':
+                $component = $widget['component'] ?? '';
+                if ($component == 'button') {
+                    // phone-only actions (toast, page, tts...) left out; nothing left = not a car device
+                    $actions = self::getButtonActions($widget);
+                    if (count($actions) == 0) return null;
+                    $device['icon'] = 'ic_fluent_tap_single_24_regular';
+                    $text = trim(strval($widget['button']['text'] ?? ''));
+                    if ($text !== '' && $text !== $device['title']) $device['statusText'] = $text;
+                    if (count($actions) == 1) {
+                        $device['mode'] = 'exec';
+                        $device['action'] = $actions[0];
+                    } else {
+                        // one tap runs them all, like the button in the app
+                        $device['mode'] = 'panel';
+                        $device['panel'] = array(array('items' => array(
+                            array('label' => $text !== '' ? $text : $device['title'], 'actions' => $actions)
+                        )));
+                        $actions = array();
+                    }
+                } else if ($component == 'gauge') {
+                    $device['icon'] = 'ic_fluent_gauge_24_regular';
+                    $value = $val('statusInfo');
+                    $device['statusText'] = ($value === null || $value === '') ? null
+                        : strval($value) . ($widget['statusInfo']['unit'] ?? '');
+                } else {
+                    $actions = self::getDefaultActions($control, $isHour, $widget, $device);
+                }
                 break;
 
             case 'widgets-summary':
@@ -1282,7 +1318,7 @@ class JeedomConnectCar {
      */
     private static function getCarIcon($widget, $cmdData) {
         $image = null;
-        $statusImages = $widget['statusImages'] ?? array();
+        list($statusImages, $widgetImage) = self::getIconConfig($widget);
         if (is_array($statusImages) && count($statusImages) > 0) {
             usort($statusImages, function ($a, $b) {
                 return intval($a['index'] ?? 0) - intval($b['index'] ?? 0);
@@ -1295,7 +1331,7 @@ class JeedomConnectCar {
                 }
             }
         }
-        if ($image == null) $image = $widget['image'] ?? null;
+        if ($image == null) $image = $widgetImage;
         return self::normalizeIcon($image);
     }
 
@@ -1325,14 +1361,16 @@ class JeedomConnectCar {
 
     /** cmd ids the icon depends on: the #value# one and those used in the statusImages conditions */
     private static function getIconCmdIds($widget) {
-        $statusImages = $widget['statusImages'] ?? array();
+        $statusImages = self::getIconConfig($widget)[0];
         if (!is_array($statusImages) || count($statusImages) == 0) return array();
         $ids = array(self::getValueCmdId($widget));
         foreach ($statusImages as $item) {
-            preg_match_all('/#(\d+)#/', $item['condition'] ?? '', $matches);
+            preg_match_all('/#(\d+)#/', is_array($item) ? strval($item['condition'] ?? '') : '', $matches);
             $ids = array_merge($ids, $matches[1]);
         }
-        return array_filter($ids, 'strlen');
+        return array_values(array_filter($ids, function ($id) {
+            return $id !== null && strval($id) !== '';
+        }));
     }
 
     private static function normalizeIcon($icon) {
@@ -1423,5 +1461,48 @@ class JeedomConnectCar {
     private static function hasCmd($action) {
         if (!is_array($action)) return false;
         return ($action['cmdId'] ?? $action['id'] ?? null) != null;
+    }
+
+    /** custom components the Device Controls mapping doesn't know (it only has text, switch and slider) */
+    private static function isCarOnlyComponent($widget) {
+        return ($widget['type'] ?? '') == 'component' && in_array($widget['component'] ?? '', array('button', 'gauge'));
+    }
+
+    /**
+     * Car actions of a custom button component: its 'cmd' and 'scenario' actions, in order, each with
+     * the challenge of the button's security (one for the whole button in the app). A code (secure /
+     * pwd) wins over a confirmation, so a protected button never runs from the car with a mere OK.
+     */
+    private static function getButtonActions($widget) {
+        $security = is_array($widget['security'] ?? null) ? $widget['security'] : array();
+        $challenge = (!empty($security['secure']) || !empty($security['pwd'])) ? 'PIN'
+            : (!empty($security['confirm']) ? 'ACK' : null);
+        $res = array();
+        foreach (self::sortByIndex($widget['actions'] ?? array()) as $item) {
+            if (!is_array($item)) continue;
+            $options = is_array($item['options'] ?? null) ? $item['options'] : array();
+            $kind = $item['action'] ?? '';
+            if ($kind == 'cmd' && strval($options['id'] ?? '') !== '') {
+                $action = array('action' => 'execCmd', 'cmdId' => strval($options['id']));
+                if (!empty($options['options'])) $action['options'] = $options['options'];
+            } else if ($kind == 'scenario' && strval($options['scenario_id'] ?? '') !== '') {
+                // same options as the app sends with SC_EXEC (action start / stop..., tags)
+                $action = array('action' => 'execSc', 'scenarioId' => strval($options['scenario_id']), 'options' => $options);
+            } else {
+                continue;
+            }
+            if ($challenge !== null) $action['challenge'] = $challenge;
+            $res[] = $action;
+        }
+        return $res;
+    }
+
+    /** image and conditional images of a widget (a button component keeps them in its button options) */
+    private static function getIconConfig($widget) {
+        if (($widget['type'] ?? '') == 'component' && ($widget['component'] ?? '') == 'button') {
+            $button = is_array($widget['button'] ?? null) ? $widget['button'] : array();
+            return array($button['condImages'] ?? array(), $button['icon'] ?? null);
+        }
+        return array($widget['statusImages'] ?? array(), $widget['image'] ?? null);
     }
 }
