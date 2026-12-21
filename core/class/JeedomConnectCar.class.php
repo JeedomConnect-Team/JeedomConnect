@@ -858,7 +858,7 @@ class JeedomConnectCar {
                 $device['statusText'] = count($texts) > 0 ? implode(' · ', $texts) : null;
 
                 if (self::hasCmd($widget['setpointAction'] ?? null)) {
-                    $bounds = self::getBounds($widget['setpointAction'], $widget['setpointInfo'] ?? array());
+                    $bounds = self::getBounds($widget['setpointAction'], $widget['setpointInfo'] ?? array(), true);
                     $base = is_numeric($setpoint) ? min(max(floatval($setpoint), $bounds['min']), $bounds['max']) : $bounds['min'];
                     $items = array();
                     foreach (array('minus' => -1, 'plus' => 1) as $key => $sign) {
@@ -1233,26 +1233,36 @@ class JeedomConnectCar {
         return $action;
     }
 
-    /** bounds of a slider action, same priority as getRange (action, info, then the Jeedom cmd) */
-    private static function getBounds($action, $info) {
+    /**
+     * Bounds of a slider action, same priority as getRange (action, info, then the Jeedom cmd).
+     * $setpoint: thermostat / air-con setpoint, with the app's defaults (15 - 30 by 0.5, each bound on its own)
+     * and always the widget step: a -/+ moves around the current setpoint, it never has to cross the whole range
+     * (forum 152629: a step of 1 over the default 0 - 100 became +/-10, over 16 - 100 +/-8.4).
+     */
+    private static function getBounds($action, $info, $setpoint = false) {
         $cmd = !empty($action['id']) ? cmd::byId($action['id']) : null;
         $cmdConfig = function ($key) use ($cmd) {
             return is_object($cmd) ? $cmd->getConfiguration($key, null) : null;
         };
-        $min = self::firstNumeric(array($action['minValue'] ?? null, $info['minValue'] ?? null, $cmdConfig('minValue')), 0);
-        $max = self::firstNumeric(array($action['maxValue'] ?? null, $info['maxValue'] ?? null, $cmdConfig('maxValue')), 100);
-        $step = self::firstNumeric(array($action['step'] ?? null, $info['step'] ?? null), 1);
-        if ($max <= $min) {
-            $min = 0;
-            $max = 100;
+        $defMin = $setpoint ? 15 : 0;
+        $defMax = $setpoint ? 30 : 100;
+        $min = self::firstNumeric(array($action['minValue'] ?? null, $info['minValue'] ?? null, $cmdConfig('minValue')), $defMin);
+        $max = self::firstNumeric(array($action['maxValue'] ?? null, $info['maxValue'] ?? null, $cmdConfig('maxValue')), $defMax);
+        $step = self::firstNumeric(array($action['step'] ?? null, $info['step'] ?? null), $setpoint ? 0.5 : 1);
+        if ($max <= $min && $setpoint) {
+            // only a minimum above the default maximum (e.g. °F): keep it, never clamp the setpoint to 30
+            $max = $min + ($defMax - $defMin);
+        } else if ($max <= $min) {
+            $min = $defMin;
+            $max = $defMax;
         }
-        if ($step <= 0) $step = 1;
+        if ($step <= 0) $step = $setpoint ? 0.5 : 1;
         return array(
             'min' => $min,
             'max' => $max,
             'step' => $step,
             // the car has no slider: keep the widget step only when it gives a reasonable number of taps
-            'increment' => (($max - $min) / $step <= 50) ? $step : ($max - $min) / 10
+            'increment' => ($setpoint || ($max - $min) / $step <= 50) ? $step : ($max - $min) / 10
         );
     }
 
