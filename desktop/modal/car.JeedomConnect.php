@@ -51,7 +51,7 @@ sendVarToJS('jcCarDefaultImage', plugin::byId('JeedomConnect')->getPathImgIcon()
 
   <legend><i class="fas fa-plus-circle"></i> {{Ajouter des favoris}}</legend>
   <div class="input-group" style="margin-bottom:5px;">
-    <input id="jc-car-filter" class="form-control roundedLeft" placeholder="{{Rechercher un widget, une pièce...}}">
+    <input id="jc-car-filter" class="form-control roundedLeft" placeholder="{{Rechercher un widget, une pièce, un ID...}}">
     <span class="input-group-btn">
       <a id="jc-car-add" class="btn btn-success roundedRight"><i class="fas fa-plus"></i> {{Ajouter la sélection}}</a>
     </span>
