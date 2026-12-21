@@ -26,9 +26,20 @@ if (!$eqLogic->hasSession($sessionId)) $sessionId = '';
 sendVarToJS('apiKey', $eqLogic->getConfigKey($sessionId));
 
 $eqName = $eqLogic->getName();
-if (count($eqLogic->getSessions()) > 1) {
-  $eqName .= ' &gt; ' . htmlspecialchars($eqLogic->getSessionName($sessionId));
+
+// session picker at the top of the modal (only with several sessions): reloads the modal on the chosen one
+$sessionOptions = '';
+$sessions = $eqLogic->getSessions();
+if (count($sessions) > 1) {
+  $shownSession = $eqLogic->getSessionId();
+  foreach ($sessions as $session) {
+    $label = htmlspecialchars($session['name']) . ($session['id'] === $shownSession ? ' ({{affichée dans l\'application}})' : '');
+    $selected = ($session['id'] === $sessionId) ? ' selected' : '';
+    $sessionOptions .= '<option value="' . htmlspecialchars($session['id']) . '"' . $selected . '>' . $label . '</option>';
+  }
 }
+sendVarToJS('jcAssistantEqId', $eqLogic->getId());
+sendVarToJS('jcAssistantSessionId', $sessionId);
 
 
 include_file('desktop', 'assistant.JeedomConnect', 'css', 'JeedomConnect');
@@ -139,6 +150,12 @@ foreach ($summaryConfig as $index => $summary) {
 
   <div id="" class="col-sm-12">
     <legend class="col-sm-3 pull-left">Personnalisation de &gt; <?= $eqName ?> &lt;</legend>
+    <?php if ($sessionOptions !== '') { ?>
+      <div class="pull-left form-inline" style="margin-top: 4px;">
+        <label for="jcAssistantSession" style="margin-right: 5px;">{{Session}}</label>
+        <select id="jcAssistantSession" class="form-control input-sm" style="width: auto;" onchange="jcAssistantSwitchSession(this.value)"><?= $sessionOptions ?></select>
+      </div>
+    <?php } ?>
     <div class="pull-right">
       <a class="btn btn-success pull-right" onclick="save()"><i class="fa fa-check-circle"></i> {{Sauvegarder}}</a>
       <a class="btn btn-danger pull-right" onclick="resetConfig()"><i class="fa fa-times-circle"></i> {{Réinitialiser}}</a>

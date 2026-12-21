@@ -1,6 +1,8 @@
 var configData;
 var widgetsList;
 var summaryConfig;
+// config as last loaded / saved, to warn before leaving the session with unsaved changes
+var jcAssistantSavedConfig = null;
 
 
 $.post({
@@ -26,6 +28,7 @@ $.post({
 				widgetsList = data;
 				summaryConfig = data.summaries;
 				initData();
+				jcAssistantSavedConfig = JSON.stringify(configData);
 			}
 		});
 	}
@@ -284,10 +287,12 @@ function incrementIdCounter() {
 function save() {
 	configData['payload'].configVersion += 1;
 	//console.log(configData);
+	var sent = JSON.stringify(configData);
 	$.post({
 		url: "plugins/JeedomConnect/core/ajax/jeedomConnect.ajax.php",
-		data: { 'action': 'saveConfig', 'config': JSON.stringify(configData), 'apiKey': apiKey },
+		data: { 'action': 'saveConfig', 'config': sent, 'apiKey': apiKey },
 		success: function () {
+			jcAssistantSavedConfig = sent;
 			$('#jc-assistant').showAlert({ message: 'Configuration sauvegardée', level: 'success' });
 		},
 		error: function (error) {
@@ -317,6 +322,33 @@ function resetConfig() {
 			}
 		};
 		initData();
+	});
+}
+
+// session picker of the modal: reloads the editor on the chosen session (confirmation if unsaved changes)
+function jcAssistantSwitchSession(target) {
+	var current = jcAssistantSessionId || '';
+	if (target === current) return;
+	// the picker shows the session edited until the switch is confirmed
+	$('#jcAssistantSession').val(current);
+	var open = function () {
+		// equipment page: its own session selector follows (copy / import / export act on it)
+		if ($('#jcSession-select').length && $('#jcSession-select option[value="' + target + '"]').length) {
+			$('#jcSession-select').val(target);
+			if (typeof jcRefreshSessionButtons === 'function') jcRefreshSessionButtons();
+		}
+		openAssistantWidgetModal(jcAssistantEqId, undefined, target);
+	};
+	var dirty = configData && jcAssistantSavedConfig !== null && JSON.stringify(configData) !== jcAssistantSavedConfig;
+	if (!dirty) {
+		open();
+		return;
+	}
+	getSimpleModal({
+		title: "Changer de session",
+		fields: [{ type: "string", value: "Les modifications non sauvegardées de cette session seront perdues. Voulez-vous continuer ?" }]
+	}, function () {
+		open();
 	});
 }
 
