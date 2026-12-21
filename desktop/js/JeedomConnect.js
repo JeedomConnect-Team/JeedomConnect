@@ -1276,6 +1276,13 @@ function openAssistantWidgetModal(id, event, sessionId) {
   if (event !== undefined) event.stopPropagation();
   $('#md_modal').dialog({ title: "{{Configuration de l'équipement}}" });
   $('#md_modal').load('index.php?v=d&plugin=JeedomConnect&modal=assistant.JeedomConnect&eqLogicId=' + id + '&sessionId=' + encodeURIComponent(sessionId || '')).dialog('open');
+  // the session list of the equipment page shows each session's number of widgets: read again once closed
+  $('#md_modal').off('dialogclose.jcSessions').one('dialogclose.jcSessions', function () {
+    if (typeof jcLoadSessions === 'function' && $('#jcSession-select').length
+      && String($('.eqLogicAttr[data-l1key=id]').value()) === String(id)) {
+      jcLoadSessions();
+    }
+  });
 }
 
 

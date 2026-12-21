@@ -763,7 +763,10 @@ try {
 		ajax::success(array(
 			'active' => $eqLogic->getSessionId(),
 			'sessions' => array_map(function ($session) use ($eqLogic) {
-				return array('id' => $session['id'], 'name' => $session['name'], 'configKey' => $eqLogic->getConfigKey($session['id']));
+				return array(
+					'id' => $session['id'], 'name' => $session['name'], 'configKey' => $eqLogic->getConfigKey($session['id']),
+					'label' => $eqLogic->getSessionLabel($session),
+				);
 			}, $eqLogic->getSessions()),
 			'added' => is_null($added) ? null : array('id' => $added['id'], 'configKey' => $eqLogic->getConfigKey($added['id'])),
 		));

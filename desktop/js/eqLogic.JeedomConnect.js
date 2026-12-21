@@ -85,7 +85,8 @@ function jcSessionsAjax(data, success) {
 function jcRenderSessions(selected) {
     const current = (selected !== undefined) ? selected : jcSelectedSession();
     const select = $('#jcSession-select').empty();
-    jcSessions.sessions.forEach(s => select.append($('<option>').val(s.id).text(s.name)));
+    // name + number of widgets (label), name alone with an older answer
+    jcSessions.sessions.forEach(s => select.append($('<option>').val(s.id).text(s.label || s.name)));
     select.val(jcSessionById(current) ? current : '');
     jcRefreshSessionButtons();
 }

@@ -33,7 +33,7 @@ $sessions = $eqLogic->getSessions();
 if (count($sessions) > 1) {
   $shownSession = $eqLogic->getSessionId();
   foreach ($sessions as $session) {
-    $label = htmlspecialchars($session['name']) . ($session['id'] === $shownSession ? ' ({{affichée dans l\'application}})' : '');
+    $label = htmlspecialchars($eqLogic->getSessionLabel($session)) . ($session['id'] === $shownSession ? ' ({{affichée dans l\'application}})' : '');
     $selected = ($session['id'] === $sessionId) ? ' selected' : '';
     $sessionOptions .= '<option value="' . htmlspecialchars($session['id']) . '"' . $selected . '>' . $label . '</option>';
   }

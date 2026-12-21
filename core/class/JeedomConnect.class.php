@@ -653,10 +653,10 @@ class JeedomConnect extends eqLogic {
 		return $sessions;
 	}
 
-	/** Sessions as sent to the phone: [{id, name}] */
+	/** Sessions as sent to the phone: [{id, name, widgets}] (widgets = number placed in it) */
 	public function getSessionsForApp() {
 		return array_map(function ($session) {
-			return array('id' => $session['id'], 'name' => $session['name']);
+			return array('id' => $session['id'], 'name' => $session['name'], 'widgets' => $this->getSessionWidgetCount($session['id']));
 		}, $this->getSessions());
 	}
 
@@ -719,6 +719,34 @@ class JeedomConnect extends eqLogic {
 			if ($session['id'] === $sid) return $session['name'];
 		}
 		return $sid;
+	}
+
+	/**
+	 * Widgets placed in a session: entries of its saved layout (group members and widgets of another
+	 * Jeedom included), as listed by the configuration assistant
+	 */
+	public function getSessionWidgetCount($sid) {
+		$file = self::$_config_dir . $this->getConfigKey($sid) . '.json';
+		// sent with every config (getSessionsForApp): the file is read again only when it changed
+		clearstatcache(true, $file);
+		$mtime = @filemtime($file);
+		if ($mtime === false) return 0;
+		$cached = self::$_sessionWidgetCounts[$file] ?? null;
+		if (is_array($cached) && $cached['mtime'] === $mtime) return $cached['count'];
+		$config = json_decode(file_get_contents($file), true);
+		$widgets = $config['payload']['widgets'] ?? array();
+		$count = is_array($widgets) ? count($widgets) : 0;
+		self::$_sessionWidgetCounts[$file] = array('mtime' => $mtime, 'count' => $count);
+		return $count;
+	}
+
+	/** @var array number of widgets of each session config file read in this process: {file: {mtime, count}} */
+	private static $_sessionWidgetCounts = array();
+
+	/** Session name followed by its number of widgets, for the desktop lists */
+	public function getSessionLabel($session) {
+		$count = $this->getSessionWidgetCount($session['id']);
+		return $session['name'] . ' (' . $count . ' ' . ($count > 1 ? __('widgets', __FILE__) : __('widget', __FILE__)) . ')';
 	}
 
 	/** logicalIds of the commands "Session" (action, select) and "Session affichée" (info) */
