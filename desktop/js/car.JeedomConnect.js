@@ -67,11 +67,16 @@ function jcCarItemHtml(item, withRemove, withCheckbox) {
   var image = jcCarTypeImages[item.widgetType] || jcCarDefaultImage;
   var type = jcCarTypeNames[item.widgetType] || item.widgetType;
   var details = [item.subtitle, type, jcCarModeLabel(item.mode)].filter(Boolean).map(jcCarEscape).join(' · ');
-  var html = '<li class="list-group-item" data-id="' + jcCarEscape(item.id) + '" style="display:flex; align-items:center; gap:10px; padding:6px 10px;">';
+  // "Nom d'affichage" first (several widgets often share the same name in the app), the rest on hover
+  var tooltip = ['{{ID}} : ' + item.id];
+  if (item.nameDisplayed) tooltip.push("{{Nom dans l'appli}} : " + item.title);
+  var search = [item.id, item.title, item.nameDisplayed].filter(Boolean).join(' ');
+  var html = '<li class="list-group-item" data-id="' + jcCarEscape(item.id) + '" data-search="' + jcCarEscape(search) + '"' +
+    ' title="' + jcCarEscape(tooltip.join('\n')) + '" style="display:flex; align-items:center; gap:10px; padding:6px 10px;">';
   if (withCheckbox) html += '<input type="checkbox" class="jc-car-check">';
   if (withRemove) html += '<i class="fas fa-grip-vertical jc-car-handle" style="cursor:move; opacity:.6;" title="{{Glisser pour déplacer}}"></i>';
   html += '<img src="' + image + '" style="width:28px; height:28px; object-fit:contain;">';
-  html += '<div style="flex:1; min-width:0;"><div>' + jcCarEscape(item.title) + '</div><div class="description" style="font-size:11px;">' + details + '</div></div>';
+  html += '<div style="flex:1; min-width:0;"><div>' + jcCarEscape(item.nameDisplayed || item.title) + '</div><div class="description" style="font-size:11px;">' + details + '</div></div>';
   if (withRemove) html += '<a class="btn btn-xs btn-danger jc-car-remove" title="{{Retirer des favoris}}"><i class="fas fa-times"></i></a>';
   html += '</li>';
   return html;
@@ -112,7 +117,8 @@ function jcCarRender() {
 function jcCarFilter() {
   var search = ($('#jc-car-filter').val() || '').toLowerCase().trim();
   $('#jc-car-available li[data-id]').each(function () {
-    $(this).toggle(search == '' || $(this).text().toLowerCase().indexOf(search) >= 0);
+    var text = $(this).text() + ' ' + ($(this).attr('data-search') || '');
+    $(this).toggle(search == '' || text.toLowerCase().indexOf(search) >= 0);
   });
 }
 

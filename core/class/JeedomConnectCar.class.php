@@ -32,19 +32,23 @@ class JeedomConnectCar {
             $device = self::getCarDevice($widget, null);
             if ($device == null) continue;
 
+            // "Nom d'affichage" of the widget: the name its configuration pages show (several widgets
+            // often share the same name in the app, e.g. "Système"), the settings lists show it first
+            $nameDisplayed = trim(strval($widget['nameDisplayed'] ?? ''));
             $available[] = array(
                 'id' => $device['id'],
                 'widgetType' => $device['widgetType'],
                 'title' => $device['title'],
+                'nameDisplayed' => ($nameDisplayed !== '' && $nameDisplayed !== $device['title']) ? $nameDisplayed : null,
                 'subtitle' => $device['subtitle'],
                 'mode' => $device['mode']
             );
         }
 
-        // sort by room, then name
+        // sort by room, then the name shown in the lists
         usort($available, function ($a, $b) {
             if (strtolower($a['subtitle']) ==  strtolower($b['subtitle'])) {
-                return strcmp(strtolower($a['title']),  strtolower($b['title']));
+                return strcmp(strtolower($a['nameDisplayed'] ?? $a['title']),  strtolower($b['nameDisplayed'] ?? $b['title']));
             }
             return strcmp(strtolower($a['subtitle']),  strtolower($b['subtitle']));
         });
