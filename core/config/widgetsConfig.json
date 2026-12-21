@@ -2171,7 +2171,7 @@
 					"category": "cmd",
 					"type": "action",
 					"subtype": "select",
-					"description": "Action de type select spour l'oscillation verticale"
+					"description": "Action de type select pour l'oscillation verticale"
 				},
 				{
 					"id": "horizontalSwingInfo",
@@ -2189,7 +2189,7 @@
 					"category": "cmd",
 					"type": "action",
 					"subtype": "select",
-					"description": "Action de type select spour l'oscillation horizontale"
+					"description": "Action de type select pour l'oscillation horizontale"
 				},
 				{
 					"id": "modeInCard",
