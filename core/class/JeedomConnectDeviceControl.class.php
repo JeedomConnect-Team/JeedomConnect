@@ -264,7 +264,9 @@ class JeedomConnectDeviceControl {
                 $device['onAction'] = JeedomConnectUtils::getActionCmd($widget['onAction']);
                 $device['offAction'] = JeedomConnectUtils::getActionCmd($widget['offAction']);
                 $device['status'] = self::getTranslatedStatus($cmdData, $widget);
-                $device['statusText'] = $device['status'] == 'on' ? "ON" : "OFF";
+                // same texts as in the app (Texte 0 / Texte 1), ON / OFF when not set
+                $text = strval($widget[$device['status'] == 'on' ? 'text1' : 'text0'] ?? '');
+                $device['statusText'] = $text !== '' ? $text : ($device['status'] == 'on' ? "ON" : "OFF");
                 break;
 
             case 'pir':
