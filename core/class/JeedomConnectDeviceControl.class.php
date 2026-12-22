@@ -205,6 +205,17 @@ class JeedomConnectDeviceControl {
                 $device['icon'] = 'ic_fluent_lock_closed_24_regular';
                 break;
 
+            case 'siren':
+                // stop only: a tap never triggers it
+                $controlTemplate = "TYPE_STATELESS";
+                $device['action'] = JeedomConnectUtils::getActionCmd($widget['offAction'] ?? null);
+                $value = $cmdData[$widget['statusInfo']['id'] ?? ''] ?? null;
+                $known = $value !== null && $value !== '';
+                $device['status'] = $known ? self::getTranslatedStatus($cmdData, $widget) : null;
+                $device['statusText'] = !$known ? '' : ($device['status'] == 'on' ? "En marche" : "Prête");
+                $device['icon'] = 'ic_fluent_alert_urgent_24_regular';
+                break;
+
             case 'generic-action-other':
                 $device['icon'] = 'ic_fluent_filmstrip_play_24_regular';
                 $device['action'] = JeedomConnectUtils::getActionCmd($widget['actions'][0] ?? null); // we only consider the first action

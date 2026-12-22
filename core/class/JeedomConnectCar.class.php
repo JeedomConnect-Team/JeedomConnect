@@ -452,7 +452,7 @@ class JeedomConnectCar {
         'switches' => array('Switch', array('plug', 'generic-switch', 'group-plug', 'component:switch')),
         'covers' => array('Volets', array('shutter', 'group-shutter')),
         'openings' => array('Ouvertures', array('frontgate', 'garage', 'door', 'window', 'group-door', 'group-window')),
-        'security' => array('Sécurité', array('lock', 'alarm', 'pir', 'group-alarm', 'group-pir')),
+        'security' => array('Sécurité', array('lock', 'alarm', 'siren', 'pir', 'group-alarm', 'group-pir')),
         'climate' => array('Climat', array('thermostat', 'air-con', 'temperature', 'humidity')),
         'scenarios' => array('Actions', array('scenario', 'generic-action-other', 'component:button')),
         'sensors' => array('Capteurs', array('generic-info-binary', 'generic-info-numeric', 'generic-info-string', 'power', 'brightness',
@@ -719,6 +719,14 @@ class JeedomConnectCar {
                     if (self::hasCmd($off)) $actions[] = array_merge(array('key' => 'close'), $off);
                     $device['mode'] = 'menu';
                     $device['actions'] = $actions;
+                }
+                break;
+
+            case 'siren':
+                // one tap stops it; nothing to do while it is quiet
+                if ($device['status'] != 'off' && self::hasCmd($control['action'] ?? null)) {
+                    $device['mode'] = 'exec';
+                    $actions = array($control['action']);
                 }
                 break;
 

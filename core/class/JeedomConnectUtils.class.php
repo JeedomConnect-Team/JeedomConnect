@@ -1145,6 +1145,7 @@ class JeedomConnectUtils {
             case 'frontgate':
             case 'garage':
             case 'lock':
+            case 'siren':
             case 'generic-info-binary':
             case 'generic-info-string':
             case 'generic-info-numeric':
@@ -1296,11 +1297,11 @@ class JeedomConnectUtils {
     }
 
     /** widget types an app may not know yet: it lists those it knows at each connection (CONNECT widgetTypes) */
-    public static $_newWidgetTypes = array('lock', 'garage');
+    public static $_newWidgetTypes = array('lock', 'garage', 'siren');
 
     /**
      * Config sent to a phone whose app is older than some widget types: those widgets are sent as the
-     * nearest type it knows (lock: switch, garage door: gate) instead of leaving a hole in its pages.
+     * nearest type it knows (lock, siren: switch, garage door: gate) instead of leaving a hole in its pages.
      * Only in the answer: the stored config keeps the real type.
      *
      * @param array $config generated config
@@ -1326,6 +1327,11 @@ class JeedomConnectUtils {
                 $widget['text0'] = 'Déverrouillée';
                 $widget['text1'] = 'Verrouillée';
                 if (($widget['subtitle'] ?? '') == 'user') $widget['subtitle'] = '';
+                break;
+            case 'siren':
+                $widget['type'] = 'generic-switch';
+                $widget['text0'] = 'Prête';
+                $widget['text1'] = 'En marche';
                 break;
             case 'garage':
                 $widget['type'] = 'frontgate';
