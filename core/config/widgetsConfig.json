@@ -3148,7 +3148,7 @@
 			"type": "shutter",
 			"name": "Volet",
 			"img": "shutter50.webp",
-			"description": "Gère un volet roulant",
+			"description": "Gère un volet roulant ou un store à lamelles",
 			"variables": [
 				{
 					"name": "room",
@@ -3248,6 +3248,47 @@
 					"value": "statusInfo",
 					"description": "Commande de positionnement du volet",
 					"generic_type": "FLAP_SLIDER"
+				},
+				{
+					"id": "tiltInfo",
+					"name": "Lamelles",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Store à lamelles : inclinaison des lamelles (numérique : 0 = fermées, maximum = ouvertes, ou binaire)",
+					"generic_type": "FLAP_BSO_STATE"
+				},
+				{
+					"id": "tiltAction",
+					"name": "Incliner les lamelles",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "slider",
+					"value": "tiltInfo",
+					"description": "Store à lamelles : commande d'inclinaison (curseur). Nécessite l'état numérique des lamelles"
+				},
+				{
+					"id": "tiltOpenAction",
+					"name": "Ouvrir les lamelles",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "tiltInfo",
+					"description": "Store à lamelles : commande pour ouvrir les lamelles",
+					"generic_type": "FLAP_BSO_UP"
+				},
+				{
+					"id": "tiltCloseAction",
+					"name": "Fermer les lamelles",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "tiltInfo",
+					"description": "Store à lamelles : commande pour fermer les lamelles",
+					"generic_type": "FLAP_BSO_DOWN"
 				},
 				{
 					"id": "powerInfo",
