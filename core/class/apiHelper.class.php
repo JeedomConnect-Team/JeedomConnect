@@ -31,6 +31,22 @@ class apiHelper {
    * @param string $apiKey
    * @return null|array
    */
+  private static function assertConfig($config) {
+    if (!JeedomConnect::isValidConfig($config)) {
+      throw new Exception(__("Configuration de l'équipement illisible : importez une sauvegarde ou réinitialisez-la depuis le plugin", __FILE__));
+    }
+  }
+
+  /**
+   * Layout about to be edited
+   * @param JeedomConnect $eqLogic
+   */
+  private static function readConfig($eqLogic) {
+    $config = $eqLogic->getConfig();
+    self::assertConfig($config);
+    return $config;
+  }
+
   public static function dispatch($type, $method, $eqLogic, $param, $apiKey) {
 
     try {
@@ -113,7 +129,9 @@ class apiHelper {
           break;
 
         case 'GET_CONFIG':
-          $config = JeedomConnectUtils::addTypeInPayload(self::getPhoneConfig($eqLogic), 'SET_CONFIG');
+          $phoneConfig = self::getPhoneConfig($eqLogic);
+          self::assertConfig($phoneConfig);
+          $config = JeedomConnectUtils::addTypeInPayload($phoneConfig, 'SET_CONFIG');
           return $config;
           break;
 
@@ -1186,6 +1204,7 @@ class apiHelper {
 
   // CMD FUNCTIONS
   private static function getInfoCmdList($config) {
+    self::assertConfig($config);
     $return = array();
     $conditionsArr = array();
     foreach (array_merge($config['payload']['widgets'], $config['payload']['customData']['widgets']) as $key => $widget) {
@@ -1900,7 +1919,7 @@ class apiHelper {
    * @param JeedomConnect $eqLogic
    */
   private static function addWidgets($eqLogic, $widgets, $parentId, $index) {
-    $curConfig = $eqLogic->getConfig();
+    $curConfig = self::readConfig($eqLogic);
 
     foreach ($curConfig['payload']['widgets'] as $i => $widget) {
       if ($widget['parentId'] == $parentId && $widget['index'] > $index) {
@@ -1953,7 +1972,7 @@ class apiHelper {
    * @param JeedomConnect $eqLogic
    */
   private static function removeWidget($eqLogic, $widgetId) {
-    $curConfig = $eqLogic->getConfig();
+    $curConfig = self::readConfig($eqLogic);
     $toRemove = array_search($widgetId, array_column($curConfig['payload']['widgets'], 'widgetId'));
     if ($toRemove !== false) {
       $parentId = $curConfig['payload']['widgets'][$toRemove]['parentId'];
@@ -1982,7 +2001,7 @@ class apiHelper {
    * @param JeedomConnect $eqLogic
    */
   private static function moveWidget($eqLogic, $widgetId, $destinationId, $destinationIndex) {
-    $curConfig = $eqLogic->getConfig();
+    $curConfig = self::readConfig($eqLogic);
     $widgetIndex = array_search($widgetId, array_column($curConfig['payload']['widgets'], 'widgetId'));
     if ($widgetIndex === false) {
       return;
@@ -2077,7 +2096,7 @@ class apiHelper {
    * @param JeedomConnect $eqLogic
    */
   private static function setGroup($eqLogic, $group) {
-    $curConfig = $eqLogic->getConfig();
+    $curConfig = self::readConfig($eqLogic);
     $toEdit = array_search($group['id'], array_column($curConfig['payload']['groups'], 'id'));
     if ($toEdit !== false) {
       $curConfig['payload']['groups'][$toEdit] = $group;
@@ -2090,7 +2109,7 @@ class apiHelper {
    * @param JeedomConnect $eqLogic
    */
   private static function removeGroup($eqLogic, $id) {
-    $curConfig = $eqLogic->getConfig();
+    $curConfig = self::readConfig($eqLogic);
     $toRemove = array_search($id, array_column($curConfig['payload']['groups'], 'id'));
     if ($toRemove !== false) {
       $parentId = $curConfig['payload']['groups'][$toRemove]['parentId'];
@@ -2122,7 +2141,7 @@ class apiHelper {
    * @param JeedomConnect $eqLogic
    */
   private static function addGroup($eqLogic, $curGroup) {
-    $curConfig = $eqLogic->getConfig();
+    $curConfig = self::readConfig($eqLogic);
     $parentId = $curGroup['parentId'];
     $index = $curGroup['index'];
     $maxId = 999000;
@@ -2151,7 +2170,7 @@ class apiHelper {
    * @param JeedomConnect $eqLogic
    */
   private static function moveGroup($eqLogic, $groupId, $destinationId, $destinationIndex) {
-    $curConfig = $eqLogic->getConfig();
+    $curConfig = self::readConfig($eqLogic);
     $groupIndex = array_search($groupId, array_column($curConfig['payload']['groups'], 'id'));
     if ($groupIndex === false) {
       return;
@@ -2244,7 +2263,7 @@ class apiHelper {
    * @param JeedomConnect $eqLogic
    */
   private static function setBottomTabList($eqLogic, $tabs, $migrate = false, $idCounter) {
-    $curConfig = $eqLogic->getConfig();
+    $curConfig = self::readConfig($eqLogic);
     $curConfig['idCounter'] = $idCounter;
 
     //remove children
@@ -2315,7 +2334,7 @@ class apiHelper {
    * @param JeedomConnect $eqLogic
    */
   private static function removeBottomTab($eqLogic, $id) {
-    $curConfig = $eqLogic->getConfig();
+    $curConfig = self::readConfig($eqLogic);
     $toRemove = array_search($id, array_column($curConfig['payload']['tabs'], 'id'));
     if ($toRemove !== false) {
       $index = $curConfig['payload']['tabs'][$toRemove]['index'];
@@ -2367,7 +2386,7 @@ class apiHelper {
     if (count($tabs) == 0) {
       return;
     }
-    $curConfig = $eqLogic->getConfig();
+    $curConfig = self::readConfig($eqLogic);
     $curConfig['idCounter'] = $idCounter;
 
     //remove children
@@ -2428,7 +2447,7 @@ class apiHelper {
    * @param JeedomConnect $eqLogic
    */
   private static function removeTopTab($eqLogic, $id) {
-    $curConfig = $eqLogic->getConfig();
+    $curConfig = self::readConfig($eqLogic);
     $toRemove = array_search($id, array_column($curConfig['payload']['sections'], 'id'));
     if ($toRemove !== false) {
       $parentId = $curConfig['payload']['sections'][$toRemove]['parentId'];
@@ -2469,7 +2488,7 @@ class apiHelper {
    * @param JeedomConnect $eqLogic
    */
   private static function moveTopTab($eqLogic, $sectionId, $destinationId) {
-    $curConfig = $eqLogic->getConfig();
+    $curConfig = self::readConfig($eqLogic);
     $sectionIndex = array_search($sectionId, array_column($curConfig['payload']['sections'], 'id'));
     if ($sectionIndex === false) {
       return;
@@ -2522,7 +2541,7 @@ class apiHelper {
     if (count($rootData) == 0) {
       return;
     }
-    $curConfig = $eqLogic->getConfig();
+    $curConfig = self::readConfig($eqLogic);
     $curConfig['idCounter'] = $idCounter;
 
     foreach ($rootData as $element) {
@@ -2574,7 +2593,7 @@ class apiHelper {
    * @param JeedomConnect $eqLogic
    */
   private static function setRooms($eqLogic, $rooms) {
-    $curConfig = $eqLogic->getConfig();
+    $curConfig = self::readConfig($eqLogic);
     $curConfig['payload']['rooms'] = $rooms;
 
     $eqLogic->saveConfig($curConfig);
@@ -2585,7 +2604,7 @@ class apiHelper {
    * @param JeedomConnect $eqLogic
    */
   private static function setSummaries($eqLogic, $summaries) {
-    $curConfig = $eqLogic->getConfig();
+    $curConfig = self::readConfig($eqLogic);
     $curConfig['payload']['summaries'] = $summaries;
 
     $eqLogic->saveConfig($curConfig);
@@ -2596,7 +2615,7 @@ class apiHelper {
    * @param JeedomConnect $eqLogic
    */
   private static function setBackgrounds($eqLogic, $backgrounds) {
-    $curConfig = $eqLogic->getConfig();
+    $curConfig = self::readConfig($eqLogic);
     $curConfig['payload']['background'] = $backgrounds;
 
     $eqLogic->saveConfig($curConfig);

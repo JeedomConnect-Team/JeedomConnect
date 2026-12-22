@@ -745,15 +745,15 @@ class JeedomConnectUtils {
                 $pageId = intval($data['payload']["options"]["gotoPageId"]);
                 $config = $eqLogic->getConfig(true);
                 $actionName = "";
-                $tabIndex = array_search($pageId, array_column($config['payload']["tabs"], "id"));
+                $tabIndex = array_search($pageId, array_column($config['payload']["tabs"] ?? array(), "id"));
                 if ($tabIndex !== false) {
                     $actionName = "Page " . $config['payload']["tabs"][$tabIndex]["name"];
                 } else {
-                    $sectionIndex = array_search($pageId, array_column($config['payload']["sections"], "id"));
+                    $sectionIndex = array_search($pageId, array_column($config['payload']["sections"] ?? array(), "id"));
                     if ($sectionIndex !== false) {
                         $actionName = "Page " . $config['payload']["sections"][$sectionIndex]["name"];
                     } else {
-                        $roomIndex = array_search($pageId, array_column($config['payload']["rooms"], "id"));
+                        $roomIndex = array_search($pageId, array_column($config['payload']["rooms"] ?? array(), "id"));
                         if ($roomIndex !== false) {
                             $actionName = "Page " . $config['payload']["rooms"][$roomIndex]["name"];
                         }
@@ -771,7 +771,7 @@ class JeedomConnectUtils {
             if ($data['payload']["options"] != null && isset($data['payload']["options"]["gotoWidgetId"])) {
                 $config = $eqLogic->getGeneratedConfigFile();
                 $widgetId = $data['payload']["options"]["gotoWidgetId"];
-                $widgetIndex = array_search($widgetId, array_column($config['payload']["widgets"], "widgetId"));
+                $widgetIndex = array_search($widgetId, array_column($config['payload']["widgets"] ?? array(), "widgetId"));
                 if ($widgetIndex !== false) {
                     array_push($actionsData, array(
                         "id" => 'gotoWidgetId',

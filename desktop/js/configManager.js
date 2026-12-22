@@ -3,6 +3,7 @@ var widgetsList;
 var summaryConfig;
 // config as last loaded / saved, to warn before leaving the session with unsaved changes
 var jcAssistantSavedConfig = null;
+var jcUnreadableConfigMessage = "Configuration de l'équipement illisible : fermez cette fenêtre et importez une sauvegarde, ou cliquez sur Réinitialiser (la mise en page sera perdue).";
 
 
 $.post({
@@ -16,7 +17,9 @@ $.post({
 		//console.log("config : ", config);
 		configData = json_decode(config).result;
 		//console.log("configData : ", configData);
-		validateDataIndex();
+		// nothing to edit without the widget list: the file could not be read
+		if (!configData?.payload?.widgets) configData = null;
+		else validateDataIndex();
 		$.ajax({
 			dataType: 'json',
 			url: "plugins/JeedomConnect/core/config/widgetsConfig.json",
@@ -27,6 +30,10 @@ $.post({
 				});
 				widgetsList = data;
 				summaryConfig = data.summaries;
+				if (!configData) {
+					$('#jc-assistant').showAlert({ message: jcUnreadableConfigMessage, level: 'danger' });
+					return;
+				}
 				initData();
 				jcAssistantSavedConfig = JSON.stringify(configData);
 			}
@@ -285,6 +292,10 @@ function incrementIdCounter() {
 }
 
 function save() {
+	if (!configData) {
+		$('#jc-assistant').showAlert({ message: jcUnreadableConfigMessage, level: 'danger' });
+		return;
+	}
 	configData['payload'].configVersion += 1;
 	//console.log(configData);
 	var sent = JSON.stringify(configData);

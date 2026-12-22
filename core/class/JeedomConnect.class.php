@@ -596,6 +596,7 @@ class JeedomConnect extends eqLogic {
 
 		if (!empty($customData)) {
 			$config = $this->getConfig(true);
+			if (is_null($config)) return;
 
 			foreach ($customData as $item) {
 				$search = array_search($item['value']['widgetId'], array_column($config['payload']['widgets'], 'widgetId'));
@@ -1363,6 +1364,11 @@ class JeedomConnect extends eqLogic {
 		return $widgets;
 	}
 
+	/** a layout read from its file, with its widget list */
+	public static function isValidConfig($config) {
+		return is_array($config) && is_array($config['payload']['widgets'] ?? null);
+	}
+
 	public function getConfig($replace = false, $saveGenerated = false) {
 
 		if ($this->isWidgetMap()) return null;
@@ -1379,6 +1385,10 @@ class JeedomConnect extends eqLogic {
 		}
 		$configFile = file_get_contents($config_file_path);
 		$jsonConfig = json_decode($configFile, true);
+		if (!self::isValidConfig($jsonConfig)) {
+			JCLog::error('Unreadable configuration file (no widget list) : ' . $config_file_path . ' [' . $this->getName() . ']');
+			return null;
+		}
 
 		if (!$replace) {
 			JCLog::trace('¤¤¤¤¤ only send the config file without enrichment for apikey ' . $this->getConfiguration('apiKey'));
@@ -1532,6 +1542,8 @@ class JeedomConnect extends eqLogic {
 			if (!file_exists($config_file_path)) {
 				JCLog::warning('file ' . $config_file_path . ' does not exist  -- try to generate new one');
 				$this->getConfig(true, true);
+				// nothing generated from an unreadable configuration
+				if (!file_exists($config_file_path)) return null;
 			}
 		}
 
@@ -1705,6 +1717,7 @@ class JeedomConnect extends eqLogic {
 
 	public function updateConfig() {
 		$jsonConfig = $this->getConfig();
+		if (is_null($jsonConfig)) return;
 		$changed = false;
 		$idCounter = $jsonConfig['idCounter'];
 		//unique widget id
@@ -2755,6 +2768,7 @@ class JeedomConnect extends eqLogic {
 
 	public function generateNewConfigVersion($widgetId = 'widgets') {
 		$confStd = $this->getConfig();
+		if (is_null($confStd)) return false;
 		$configVersion = $this->getNextConfigVersion($confStd['payload']['configVersion'] ?? 0);
 		JCLog::debug($widgetId . ' found in the current equipment -- updating configVersion to ' . $configVersion . ' [' . $this->getConfigKey() . ']');
 
@@ -3654,7 +3668,7 @@ class JeedomConnectCmd extends cmd {
 
 				$hasChange = false;
 
-				$conf = $eqLogic->getConfig();
+				$conf = $eqLogic->getConfig() ?? array();
 
 				// check "menu haut"
 				if (key_exists('payload', $conf) && key_exists('tabs', $conf['payload'])) {
