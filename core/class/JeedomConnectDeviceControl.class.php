@@ -372,6 +372,11 @@ class JeedomConnectDeviceControl {
                 $device['icon'] = 'ic_fluent_weather_partly_cloudy_day_24_regular';
                 break;
 
+            case 'energy':
+                $device['statusText'] = JeedomConnectUtils::getEnergyText($widget, $cmdData);
+                $device['icon'] = 'ic_fluent_flash_24_regular';
+                break;
+
             case 'temperature':
                 $deviceType = "TYPE_THERMOSTAT";
                 $device['statusText'] = $cmdData[$widget['statusInfo']['id']] . ($widget['statusInfo']['unit'] ?? "");

@@ -137,6 +137,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -331,6 +335,10 @@
 						{
 							"id": "bigWidget",
 							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
 						},
 						{
 							"id": "detail",
@@ -549,6 +557,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -690,6 +702,10 @@
 						{
 							"id": "bigWidget",
 							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
 						},
 						{
 							"id": "detail",
@@ -845,6 +861,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -983,6 +1003,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -1086,6 +1110,10 @@
 						{
 							"id": "bigWidget",
 							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
 						},
 						{
 							"id": "detail",
@@ -1388,6 +1416,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -1499,6 +1531,10 @@
 						{
 							"id": "bigWidget",
 							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
 						},
 						{
 							"id": "detail",
@@ -1615,6 +1651,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -1727,6 +1767,10 @@
 						{
 							"id": "bigWidget",
 							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
 						},
 						{
 							"id": "detail",
@@ -1968,6 +2012,10 @@
 						{
 							"id": "bigWidget",
 							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
 						},
 						{
 							"id": "detail",
@@ -2243,6 +2291,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -2355,6 +2407,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -2463,6 +2519,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -2560,6 +2620,10 @@
 						{
 							"id": "bigWidget",
 							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
 						},
 						{
 							"id": "detail",
@@ -2664,6 +2728,10 @@
 						{
 							"id": "bigWidget",
 							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
 						},
 						{
 							"id": "detail",
@@ -2834,6 +2902,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -2984,6 +3056,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -3122,6 +3198,10 @@
 						{
 							"id": "bigWidget",
 							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
 						},
 						{
 							"id": "detail",
@@ -3337,6 +3417,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -3467,6 +3551,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -3565,6 +3653,10 @@
 						{
 							"id": "bigWidget",
 							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
 						},
 						{
 							"id": "detail",
@@ -3673,6 +3765,10 @@
 						{
 							"id": "bigWidget",
 							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
 						},
 						{
 							"id": "detail",
@@ -3854,6 +3950,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -3982,6 +4082,10 @@
 						{
 							"id": "bigWidget",
 							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
 						},
 						{
 							"id": "detail",
@@ -4434,6 +4538,258 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
+							"id": "detail",
+							"name": "Détail"
+						}
+					],
+					"description": "Affichage forcé du widget"
+				},
+				{
+					"id": "hideControlDevice",
+					"name": "Masquer l'appareil",
+					"category": "binary",
+					"description": "[Android 11+] Ne pas remonter ce widget dans les appareils contrôlés par Android"
+				}
+			]
+		},
+		{
+			"type": "energy",
+			"name": "Énergie",
+			"img": "energy.webp",
+			"description": "Montre d'où vient et où va l'électricité : solaire, batterie, réseau et maison",
+			"variables": [
+				{
+					"name": "room",
+					"descr": "Pièce"
+				},
+				{
+					"name": "value",
+					"descr": "Consommation de la maison, en W"
+				},
+				{
+					"name": "solar",
+					"descr": "Production solaire, en W"
+				},
+				{
+					"name": "grid",
+					"descr": "Réseau, en W (négatif = injection)"
+				},
+				{
+					"name": "battery",
+					"descr": "Batterie, en W (négatif = charge)"
+				},
+				{
+					"name": "level",
+					"descr": "Niveau de la batterie, en %"
+				},
+				{
+					"name": "autonomy",
+					"descr": "Autonomie du jour, en %"
+				}
+			],
+			"options": [
+				{
+					"id": "name",
+					"name": "Nom",
+					"required": true,
+					"category": "string"
+				},
+				{
+					"id": "nameDisplayed",
+					"name": "Nom d'affichage",
+					"description": "Nom affiché sur les pages de configuration. Si vide, alors le nom est utilisé.",
+					"category": "string"
+				},
+				{
+					"id": "subtitle",
+					"name": "Sous-titre",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "room",
+							"name": "Pièce"
+						},
+						{
+							"id": "elapsedTime",
+							"name": "Temps écoulé"
+						},
+						{
+							"id": "exchange",
+							"name": "Échange avec le réseau"
+						},
+						{
+							"id": "dayProduction",
+							"name": "Production du jour"
+						},
+						{
+							"id": "dayAutonomy",
+							"name": "Autonomie du jour"
+						},
+						{
+							"id": "daySelfUse",
+							"name": "Autoconsommation du jour"
+						}
+					],
+					"description": "Information supplémentaire affichée sur le widget"
+				},
+				{
+					"id": "gridInfo",
+					"name": "Réseau",
+					"required": true,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Puissance échangée avec le réseau : positive quand la maison achète, négative quand elle injecte. Si votre compteur donne deux valeurs (Linky), la puissance soutirée"
+				},
+				{
+					"id": "gridExportInfo",
+					"name": "Réseau : injection",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Puissance injectée, si votre compteur la donne dans une commande séparée (valeur positive)"
+				},
+				{
+					"id": "gridInverted",
+					"name": "Réseau : sens inversé",
+					"description": "À activer si la commande Réseau est négative quand la maison achète. Sans effet avec une commande d'injection séparée",
+					"category": "binary"
+				},
+				{
+					"id": "solarInfo",
+					"name": "Solaire",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Puissance produite par les panneaux"
+				},
+				{
+					"id": "batteryInfo",
+					"name": "Batterie",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Puissance de la batterie : positive quand elle alimente la maison, négative quand elle charge. Avec deux commandes, la puissance de décharge"
+				},
+				{
+					"id": "batteryChargeInfo",
+					"name": "Batterie : charge",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Puissance de charge, si elle est dans une commande séparée (valeur positive)"
+				},
+				{
+					"id": "batteryInverted",
+					"name": "Batterie : sens inversé",
+					"description": "À activer si la commande Batterie est positive pendant la charge. Sans effet avec une commande de charge séparée",
+					"category": "binary"
+				},
+				{
+					"id": "batteryLevelInfo",
+					"name": "Niveau de la batterie",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Charge de la batterie, en %"
+				},
+				{
+					"id": "homeInfo",
+					"name": "Maison",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Consommation de la maison, si elle est mesurée. Sinon elle est calculée à partir des autres puissances"
+				},
+				{
+					"id": "solarDayInfo",
+					"name": "Production du jour",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Énergie produite aujourd'hui (kWh ou Wh)"
+				},
+				{
+					"id": "importDayInfo",
+					"name": "Soutirage du jour",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Énergie achetée aujourd'hui (kWh ou Wh)"
+				},
+				{
+					"id": "exportDayInfo",
+					"name": "Injection du jour",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Énergie injectée aujourd'hui (kWh ou Wh)"
+				},
+				{
+					"id": "homeDayInfo",
+					"name": "Consommation du jour",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Énergie consommée par la maison aujourd'hui (kWh ou Wh). Avec une batterie, elle est nécessaire pour l'autonomie du jour"
+				},
+				{
+					"id": "image",
+					"name": "Image",
+					"required": false,
+					"category": "img",
+					"description": "Image par défaut si aucune condition n'est remplie"
+				},
+				{
+					"id": "statusImages",
+					"name": "Images sous conditions",
+					"required": false,
+					"category": "ifImgs"
+				},
+				{
+					"id": "moreWidgets",
+					"name": "Widgets supplémentaires",
+					"category": "widgets",
+					"description": "Widgets supplémentaires affichés dans la vue détails"
+				},
+				{
+					"id": "display",
+					"name": "Affichage forcé",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "widget",
+							"name": "Carte"
+						},
+						{
+							"id": "miniWidget",
+							"name": "Vignette"
+						},
+						{
+							"id": "bigWidget",
+							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -4583,6 +4939,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -4708,6 +5068,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -4814,6 +5178,10 @@
 						{
 							"id": "bigWidget",
 							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
 						},
 						{
 							"id": "detail",
@@ -4935,6 +5303,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -5048,6 +5420,10 @@
 						{
 							"id": "bigWidget",
 							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
 						},
 						{
 							"id": "detail",
@@ -5197,6 +5573,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -5328,6 +5708,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -5451,6 +5835,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -5567,6 +5955,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -5669,6 +6061,10 @@
 						{
 							"id": "bigWidget",
 							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
 						},
 						{
 							"id": "detail",
@@ -5795,6 +6191,10 @@
 						{
 							"id": "bigWidget",
 							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
 						},
 						{
 							"id": "detail",
@@ -5925,6 +6325,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -6050,6 +6454,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -6140,6 +6548,10 @@
 						{
 							"id": "bigWidget",
 							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
 						},
 						{
 							"id": "detail",
@@ -6458,6 +6870,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -6685,6 +7101,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -6767,6 +7187,10 @@
 						{
 							"id": "bigWidget",
 							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
 						},
 						{
 							"id": "detail",
@@ -6997,6 +7421,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -7184,6 +7612,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -7306,6 +7738,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -7410,6 +7846,10 @@
 						{
 							"id": "bigWidget",
 							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
 						},
 						{
 							"id": "detail",
@@ -7737,6 +8177,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -7879,6 +8323,10 @@
 						{
 							"id": "bigWidget",
 							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
 						},
 						{
 							"id": "detail",

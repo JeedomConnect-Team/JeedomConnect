@@ -1198,6 +1198,11 @@ class JeedomConnectUtils {
                 $cmdIds = array($widget['tempInfo']['id'] ?? null, $widget['statusInfo']['id'] ?? null);
                 break;
 
+            case 'energy':
+                $cmdIds = array();
+                foreach (self::$_energyPowers as $key) $cmdIds[] = $widget[$key]['id'] ?? null;
+                break;
+
             case 'single-light-dim':
                 $cmdIds = array($widget['statusInfo']['id'] ?? null, $widget['brightInfo']['id'] ?? null);
                 break;
@@ -1328,12 +1333,58 @@ class JeedomConnectUtils {
         return $res('on', ($number > 1 && $number < 99) ? 'Ouvert ' . round($number) . ' %' : 'Ouvert');
     }
 
+    /** powers of an energy widget (its energies of the day are only shown by the app) */
+    public static $_energyPowers = array('homeInfo', 'solarInfo', 'batteryInfo', 'batteryChargeInfo', 'gridInfo', 'gridExportInfo');
+
+    /**
+     * Energy widget in one line: "Maison 1.2 kW · Solaire 2.4 kW · Injection 0.9 kW". Same rules as the
+     * app (entities/energy.ts): positive = towards the house, the consumption computed when it isn't
+     * measured. Rounded (10 W, then 0.1 kW): these values change all the time.
+     *
+     * @param array $widget
+     * @param array $cmdData values by cmd id
+     * @return string
+     */
+    public static function getEnergyText($widget, $cmdData) {
+        $watts = function ($key) use ($widget, $cmdData) {
+            $value = $cmdData[$widget[$key]['id'] ?? ''] ?? null;
+            if (!is_numeric($value)) return null;
+            $unit = trim($widget[$key]['unit'] ?? '');
+            return floatval($value) * (stripos($unit, 'k') === 0 ? 1000 : (strpos($unit, 'M') === 0 ? 1000000 : 1));
+        };
+        $signed = function ($towards, $away, $inverted) {
+            if ($away !== null) return abs($towards ?? 0) - abs($away);
+            return $towards === null ? null : ($inverted ? -$towards : $towards);
+        };
+        $text = function ($power) {
+            $power = round(abs($power), -1);
+            return $power < 1000 ? $power . ' W' : round($power / 1000, 1) . ' kW';
+        };
+        $solar = $watts('solarInfo');
+        if ($solar !== null) $solar = max(0, $solar);
+        $battery = $signed($watts('batteryInfo'), $watts('batteryChargeInfo'), !empty($widget['batteryInverted']));
+        $grid = $signed($watts('gridInfo'), $watts('gridExportInfo'), !empty($widget['gridInverted']));
+        $home = $watts('homeInfo');
+        if ($home !== null) $home = abs($home);
+        elseif ($grid !== null) $home = max(0, ($solar ?? 0) + ($battery ?? 0) + $grid);
+        if ($grid === null && $home !== null) $grid = $home - ($solar ?? 0) - ($battery ?? 0);
+
+        $texts = array();
+        if ($home !== null) $texts[] = 'Maison ' . $text($home);
+        if ($solar !== null) $texts[] = 'Solaire ' . $text($solar);
+        // grid alone: it is what the house uses
+        if ($grid !== null && abs($grid) >= 10 && ($grid < 0 || $solar !== null || $battery !== null)) {
+            $texts[] = ($grid > 0 ? 'Soutirage ' : 'Injection ') . $text($grid);
+        }
+        return implode(' · ', $texts);
+    }
+
     /** widget types an app may not know yet: it lists those it knows at each connection (CONNECT widgetTypes) */
-    public static $_newWidgetTypes = array('lock', 'garage', 'siren', 'weather');
+    public static $_newWidgetTypes = array('lock', 'garage', 'siren', 'weather', 'energy');
 
     /**
      * Config sent to a phone whose app is older than some widget types: those widgets are sent as the
-     * nearest type it knows (lock, siren: switch, garage door: gate, weather: temperature) instead of leaving a hole in its pages.
+     * nearest type it knows (lock, siren: switch, garage door: gate, weather: temperature, energy: power) instead of leaving a hole in its pages.
      * Only in the answer: the stored config keeps the real type.
      *
      * @param array $config generated config
@@ -1369,6 +1420,12 @@ class JeedomConnectUtils {
                 $widget['type'] = 'temperature';
                 $widget['statusInfo'] = $widget['tempInfo'] ?? null;
                 if (($widget['subtitle'] ?? '') == 'conditions') $widget['subtitle'] = '';
+                break;
+            case 'energy':
+                // the consumption when it is measured, else the grid
+                $widget['type'] = 'power';
+                $widget['statusInfo'] = !empty($widget['homeInfo']['id']) ? $widget['homeInfo'] : ($widget['gridInfo'] ?? null);
+                if (in_array($widget['subtitle'] ?? '', array('exchange', 'dayProduction', 'dayAutonomy', 'daySelfUse'))) $widget['subtitle'] = '';
                 break;
             case 'garage':
                 $widget['type'] = 'frontgate';
