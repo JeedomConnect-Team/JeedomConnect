@@ -1203,6 +1203,10 @@ class JeedomConnectUtils {
                 foreach (self::$_energyPowers as $key) $cmdIds[] = $widget[$key]['id'] ?? null;
                 break;
 
+            case 'tempo':
+                $cmdIds = array($widget['todayInfo']['id'] ?? null, $widget['tomorrowInfo']['id'] ?? null, $widget['nowInfo']['id'] ?? null);
+                break;
+
             case 'single-light-dim':
                 $cmdIds = array($widget['statusInfo']['id'] ?? null, $widget['brightInfo']['id'] ?? null);
                 break;
@@ -1379,12 +1383,47 @@ class JeedomConnectUtils {
         return implode(' · ', $texts);
     }
 
+    /**
+     * Tempo widget in one line: "Bleu · HC · demain rouge". Same rules as the app (entities/tempo.ts):
+     * the period from its command, else from the time (off-peak from 22 h to 6 h); before 6 h the
+     * color billed is yesterday's, unknown without that command.
+     *
+     * @param array $widget
+     * @param array $cmdData values by cmd id
+     * @return string
+     */
+    public static function getTempoText($widget, $cmdData) {
+        $value = function ($key) use ($widget, $cmdData) {
+            return strtoupper(trim(strval($cmdData[$widget[$key]['id'] ?? ''] ?? '')));
+        };
+        $color = function ($text) {
+            if (preg_match('/BLEU|BLUE|JB\b|^1$/', $text)) return 'bleu';
+            if (preg_match('/BLAN|WHITE|JW\b|^2$/', $text)) return 'blanc';
+            if (preg_match('/ROUG|\bRED\b|JR\b|^3$/', $text)) return 'rouge';
+            return '';
+        };
+        $period = function ($text) {
+            if (preg_match('/\bHC|CREUSE|OFF.?PEAK/', $text)) return 'HC';
+            return preg_match('/\bHP|PLEINE|PEAK/', $text) ? 'HP' : '';
+        };
+        $today = $value('todayInfo');
+        $now = !empty($widget['nowInfo']['id']) ? $value('nowInfo') : ($period($today) != '' ? $today : '');
+        $hour = intval(date('G'));
+        $texts = array(
+            ucfirst($color($now) ?: ($hour < 6 ? '' : $color($today))),
+            $period($now) ?: ($hour < 6 || $hour >= 22 ? 'HC' : 'HP'),
+        );
+        $tomorrow = $color($value('tomorrowInfo'));
+        if ($tomorrow != '') $texts[] = 'demain ' . $tomorrow;
+        return implode(' · ', array_filter($texts, 'strlen'));
+    }
+
     /** widget types an app may not know yet: it lists those it knows at each connection (CONNECT widgetTypes) */
-    public static $_newWidgetTypes = array('lock', 'garage', 'siren', 'weather', 'energy');
+    public static $_newWidgetTypes = array('lock', 'garage', 'siren', 'weather', 'energy', 'tempo');
 
     /**
      * Config sent to a phone whose app is older than some widget types: those widgets are sent as the
-     * nearest type it knows (lock, siren: switch, garage door: gate, weather: temperature, energy: power) instead of leaving a hole in its pages.
+     * nearest type it knows (lock, siren: switch, garage door: gate, weather: temperature, energy: power, tempo: text) instead of leaving a hole in its pages.
      * Only in the answer: the stored config keeps the real type.
      *
      * @param array $config generated config
@@ -1426,6 +1465,11 @@ class JeedomConnectUtils {
                 $widget['type'] = 'power';
                 $widget['statusInfo'] = !empty($widget['homeInfo']['id']) ? $widget['homeInfo'] : ($widget['gridInfo'] ?? null);
                 if (in_array($widget['subtitle'] ?? '', array('exchange', 'dayProduction', 'dayAutonomy', 'daySelfUse'))) $widget['subtitle'] = '';
+                break;
+            case 'tempo':
+                $widget['type'] = 'generic-info-string';
+                $widget['statusInfo'] = $widget['todayInfo'] ?? null;
+                if (in_array($widget['subtitle'] ?? '', array('period', 'tomorrow', 'daysLeft'))) $widget['subtitle'] = '';
                 break;
             case 'garage':
                 $widget['type'] = 'frontgate';

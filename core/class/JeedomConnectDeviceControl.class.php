@@ -377,6 +377,11 @@ class JeedomConnectDeviceControl {
                 $device['icon'] = 'ic_fluent_flash_24_regular';
                 break;
 
+            case 'tempo':
+                $device['statusText'] = JeedomConnectUtils::getTempoText($widget, $cmdData);
+                $device['icon'] = 'ic_fluent_calendar_ltr_24_regular';
+                break;
+
             case 'temperature':
                 $deviceType = "TYPE_THERMOSTAT";
                 $device['statusText'] = $cmdData[$widget['statusInfo']['id']] . ($widget['statusInfo']['unit'] ?? "");

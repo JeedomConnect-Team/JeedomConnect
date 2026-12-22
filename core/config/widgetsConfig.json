@@ -4805,6 +4805,183 @@
 			]
 		},
 		{
+			"type": "tempo",
+			"name": "Tarif Tempo",
+			"img": "tempo.webp",
+			"description": "Couleur du jour et du lendemain du tarif Tempo d'EDF, heures creuses et jours restants",
+			"variables": [
+				{
+					"name": "room",
+					"descr": "Pièce"
+				},
+				{
+					"name": "value",
+					"descr": "Couleur du jour : bleu, blanc ou rouge"
+				},
+				{
+					"name": "tomorrow",
+					"descr": "Couleur de demain, vide si elle n'est pas connue"
+				},
+				{
+					"name": "period",
+					"descr": "Période en cours : HC ou HP"
+				},
+				{
+					"name": "blueLeft",
+					"descr": "Jours bleus restants"
+				},
+				{
+					"name": "whiteLeft",
+					"descr": "Jours blancs restants"
+				},
+				{
+					"name": "redLeft",
+					"descr": "Jours rouges restants"
+				}
+			],
+			"options": [
+				{
+					"id": "name",
+					"name": "Nom",
+					"required": true,
+					"category": "string"
+				},
+				{
+					"id": "nameDisplayed",
+					"name": "Nom d'affichage",
+					"description": "Nom affiché sur les pages de configuration. Si vide, alors le nom est utilisé.",
+					"category": "string"
+				},
+				{
+					"id": "subtitle",
+					"name": "Sous-titre",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "room",
+							"name": "Pièce"
+						},
+						{
+							"id": "period",
+							"name": "Période en cours"
+						},
+						{
+							"id": "tomorrow",
+							"name": "Couleur de demain"
+						},
+						{
+							"id": "daysLeft",
+							"name": "Jours restants"
+						}
+					],
+					"description": "Information supplémentaire affichée sur le widget"
+				},
+				{
+					"id": "todayInfo",
+					"name": "Couleur du jour",
+					"required": true,
+					"category": "cmd",
+					"type": "info",
+					"description": "Couleur du jour, telle que la donne votre plugin (BLUE, TEMPO_BLEU, BLEU, 1...), ou la période tarifaire d'un Linky (HPJB)"
+				},
+				{
+					"id": "tomorrowInfo",
+					"name": "Couleur de demain",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Couleur de demain. Tant qu'elle n'est pas connue, le widget affiche un point d'interrogation"
+				},
+				{
+					"id": "nowInfo",
+					"name": "Période en cours",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Période en cours, heures creuses ou pleines (HC, HP, HCJB...). Sans elle, le widget utilise l'heure : heures creuses de 22 h à 6 h"
+				},
+				{
+					"id": "blueLeftInfo",
+					"name": "Jours bleus restants",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Nombre de jours bleus restants de la saison"
+				},
+				{
+					"id": "whiteLeftInfo",
+					"name": "Jours blancs restants",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Nombre de jours blancs restants de la saison"
+				},
+				{
+					"id": "redLeftInfo",
+					"name": "Jours rouges restants",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Nombre de jours rouges restants de la saison"
+				},
+				{
+					"id": "image",
+					"name": "Image",
+					"required": false,
+					"category": "img",
+					"description": "Image par défaut si aucune condition n'est remplie"
+				},
+				{
+					"id": "statusImages",
+					"name": "Images sous conditions",
+					"required": false,
+					"category": "ifImgs"
+				},
+				{
+					"id": "moreWidgets",
+					"name": "Widgets supplémentaires",
+					"category": "widgets",
+					"description": "Widgets supplémentaires affichés dans la vue détails"
+				},
+				{
+					"id": "display",
+					"name": "Affichage forcé",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "widget",
+							"name": "Carte"
+						},
+						{
+							"id": "miniWidget",
+							"name": "Vignette"
+						},
+						{
+							"id": "bigWidget",
+							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
+							"id": "detail",
+							"name": "Détail"
+						}
+					],
+					"description": "Affichage forcé du widget"
+				},
+				{
+					"id": "hideControlDevice",
+					"name": "Masquer l'appareil",
+					"category": "binary",
+					"description": "[Android 11+] Ne pas remonter ce widget dans les appareils contrôlés par Android"
+				}
+			]
+		},
+		{
 			"type": "siren",
 			"name": "Sirène",
 			"img": "alarm_grey.webp",
