@@ -1213,7 +1213,7 @@
 				},
 				{
 					"id": "modernSummary",
-					"name": "Présentation (style moderne)",
+					"name": "Présentation (style dynamique)",
 					"required": false,
 					"category": "stringList",
 					"defaultChoice": "chips",
@@ -1227,7 +1227,7 @@
 							"name": "Cases"
 						}
 					],
-					"description": "Affichage des résumés avec l'apparence moderne des widgets"
+					"description": "Affichage des résumés avec l'apparence dynamique des widgets"
 				}
 			]
 		},
