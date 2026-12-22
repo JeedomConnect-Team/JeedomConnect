@@ -1143,6 +1143,8 @@ class JeedomConnectUtils {
 
             case 'brightness':
             case 'frontgate':
+            case 'garage':
+            case 'lock':
             case 'generic-info-binary':
             case 'generic-info-string':
             case 'generic-info-numeric':
@@ -1262,6 +1264,77 @@ class JeedomConnectUtils {
             $res['challenge'] = "PIN";
         }
         return $res;
+    }
+
+    /**
+     * State of a garage door, same rules as the app (entities/jeedom.ts garageState): 0 / 1, the values of
+     * the generic types documentation (252 closing, 253 stopped, 254 opening, 255 open), a position
+     * (2..99 %) or a text (open, closed, opening, closing)
+     * @return array status ('on' = not closed, 'off', null unknown) and statusText
+     */
+    public static function getGarageState($value, $invert = false) {
+        if ($value === null || $value === '') return array('status' => null, 'statusText' => '');
+        $res = function ($status, $text) {
+            return array('status' => $status, 'statusText' => $text);
+        };
+        if (!is_numeric($value)) {
+            $text = mb_strtolower(strval($value));
+            if (preg_match('/closing|fermeture|en fermant/u', $text)) return $res('on', 'Fermeture...');
+            if (preg_match('/opening|ouverture|en ouvrant/u', $text)) return $res('on', 'Ouverture...');
+            if (preg_match('/stop|arr[êe]t|partial|entrouv/u', $text)) return $res('on', 'Entrouvert');
+            if (preg_match('/clos|ferm|^off$|^false$/u', $text)) return $res('off', 'Fermé');
+            if (preg_match('/open|ouvert|^on$|^true$/u', $text)) return $res('on', 'Ouvert');
+            return $res(null, '');
+        }
+        $number = floatval($value);
+        if ($invert && $number <= 1) $number = $number > 0 ? 0 : 1;
+        if ($number == 252) return $res('on', 'Fermeture...');
+        if ($number == 253) return $res('on', 'Entrouvert');
+        if ($number == 254) return $res('on', 'Ouverture...');
+        if ($number <= 0) return $res('off', 'Fermé');
+        return $res('on', ($number > 1 && $number < 99) ? 'Ouvert ' . round($number) . ' %' : 'Ouvert');
+    }
+
+    /** widget types an app may not know yet: it lists those it knows at each connection (CONNECT widgetTypes) */
+    public static $_newWidgetTypes = array('lock', 'garage');
+
+    /**
+     * Config sent to a phone whose app is older than some widget types: those widgets are sent as the
+     * nearest type it knows (lock: switch, garage door: gate) instead of leaving a hole in its pages.
+     * Only in the answer: the stored config keeps the real type.
+     *
+     * @param array $config generated config
+     * @param array $known new types the app knows
+     * @return array
+     */
+    public static function adaptConfigToApp($config, $known) {
+        $missing = array_diff(self::$_newWidgetTypes, is_array($known) ? $known : array());
+        if (count($missing) == 0 || !is_array($config['payload']['widgets'] ?? null)) return $config;
+        foreach ($config['payload']['widgets'] as $key => $widget) {
+            if (!in_array($widget['type'] ?? '', $missing, true)) continue;
+            $config['payload']['widgets'][$key] = self::toOlderWidget($widget);
+        }
+        return $config;
+    }
+
+    private static function toOlderWidget($widget) {
+        switch ($widget['type']) {
+            case 'lock':
+                $widget['type'] = 'generic-switch';
+                $widget['onAction'] = $widget['lockAction'] ?? null;
+                $widget['offAction'] = $widget['unlockAction'] ?? null;
+                $widget['text0'] = 'Déverrouillée';
+                $widget['text1'] = 'Verrouillée';
+                if (($widget['subtitle'] ?? '') == 'user') $widget['subtitle'] = '';
+                break;
+            case 'garage':
+                $widget['type'] = 'frontgate';
+                $toggle = $widget['toggleAction'] ?? null;
+                $widget['openAction'] = $widget['openAction'] ?? $toggle;
+                $widget['closeAction'] = $widget['closeAction'] ?? $toggle;
+                break;
+        }
+        return $widget;
     }
 
     public static function getRangeStatus($cmdData, $action, &$device) {

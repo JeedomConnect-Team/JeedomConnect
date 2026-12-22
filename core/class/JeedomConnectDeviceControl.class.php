@@ -179,6 +179,32 @@ class JeedomConnectDeviceControl {
                 $device['statusText'] = $hasStatus ? ($device['status'] == 'on' ? "Ouvert" : "Fermé") : "";
                 break;
 
+            case 'garage':
+                $deviceType = "TYPE_GARAGE";
+                // one impulse command (toggle) for what has no command of its own
+                $toggle = $widget['toggleAction'] ?? null;
+                $device['onAction'] = JeedomConnectUtils::getActionCmd($widget['openAction'] ?? $toggle);
+                $device['offAction'] = JeedomConnectUtils::getActionCmd($widget['closeAction'] ?? $toggle);
+                $controlTemplate = ($device['onAction'] !== null && $device['offAction'] !== null) ? "TYPE_TOGGLE" : "TYPE_STATELESS";
+                if ($controlTemplate == "TYPE_STATELESS") $device['action'] = $device['onAction'] ?? $device['offAction'];
+                $device = array_merge($device, JeedomConnectUtils::getGarageState(
+                    $cmdData[$widget['statusInfo']['id'] ?? ''] ?? null, !empty($widget['statusInfo']['invert'])));
+                break;
+
+            case 'lock':
+                // on = locked
+                $deviceType = "TYPE_LOCK";
+                $device['onAction'] = JeedomConnectUtils::getActionCmd($widget['lockAction'] ?? null);
+                $device['offAction'] = JeedomConnectUtils::getActionCmd($widget['unlockAction'] ?? null);
+                $controlTemplate = ($device['onAction'] !== null && $device['offAction'] !== null) ? "TYPE_TOGGLE" : "TYPE_STATELESS";
+                if ($controlTemplate == "TYPE_STATELESS") $device['action'] = $device['onAction'] ?? $device['offAction'];
+                $value = $cmdData[$widget['statusInfo']['id'] ?? ''] ?? null;
+                $known = $value !== null && $value !== '';
+                $device['status'] = $known ? self::getTranslatedStatus($cmdData, $widget) : null;
+                $device['statusText'] = !$known ? '' : ($device['status'] == 'on' ? "Verrouillée" : "Déverrouillée");
+                $device['icon'] = 'ic_fluent_lock_closed_24_regular';
+                break;
+
             case 'generic-action-other':
                 $device['icon'] = 'ic_fluent_filmstrip_play_24_regular';
                 $device['action'] = JeedomConnectUtils::getActionCmd($widget['actions'][0] ?? null); // we only consider the first action

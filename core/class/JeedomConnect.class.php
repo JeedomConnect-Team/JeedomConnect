@@ -702,6 +702,21 @@ class JeedomConnect extends eqLogic {
 		}
 	}
 
+	/**
+	 * The app now knows (or no longer knows) some widget types (JeedomConnectUtils::adaptConfigToApp): new
+	 * version of the configs holding them, else the phone keeps the converted widgets it already has
+	 */
+	public function renewConfigsWithTypes($types) {
+		$holds = function ($config) use ($types) {
+			return count(array_intersect($types, array_column($config['payload']['widgets'] ?? array(), 'type'))) > 0;
+		};
+		$this->forEachSession(function ($eqLogic) use ($holds) {
+			if ($holds($eqLogic->getGeneratedConfigFile())) $eqLogic->generateNewConfigVersion();
+		});
+		$external = $this->getExternalWidgetIds();
+		if (count($external) > 0 && $holds($this->getExternalConfig())) $this->saveExternalWidgets($external);
+	}
+
 	/** The session the phone shows (SET_SESSION, CONNECT) */
 	public function setActiveSession($sid) {
 		if (!$this->hasSession($sid)) {

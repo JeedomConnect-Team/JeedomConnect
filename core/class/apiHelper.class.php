@@ -808,7 +808,8 @@ class apiHelper {
     // multi-Jeedom phase 3: followed like the layout's commands (getInfoCmdList), read at each call
     $watch = $eqLogic->getWatchCmds();
     if (count($watch) > 0) $config['payload']['watchCmds'] = $watch;
-    return $config;
+    // app older than some widget types
+    return JeedomConnectUtils::adaptConfigToApp($config, $eqLogic->getConfiguration('appWidgetTypes', array()));
   }
 
   public static function getAllInformations($eqLogic, $withType = true) {
@@ -1056,7 +1057,15 @@ class apiHelper {
     $eqLogic->setConfiguration('scAll', 0);
     $eqLogic->setConfiguration('appState', 'active');
     $eqLogic->setConfiguration('osVersion', $param['osVersion'] ?? '');
+    // widget types known by this version of the app (see JeedomConnectUtils::adaptConfigToApp)
+    $widgetTypes = array_values(array_intersect(JeedomConnectUtils::$_newWidgetTypes, is_array($param['widgetTypes'] ?? null) ? $param['widgetTypes'] : array()));
+    $previousTypes = $eqLogic->getConfiguration('appWidgetTypes', array());
+    if (!is_array($previousTypes)) $previousTypes = array();
+    $eqLogic->setConfiguration('appWidgetTypes', $widgetTypes);
     $eqLogic->save(true);
+
+    $changedTypes = array_merge(array_diff($widgetTypes, $previousTypes), array_diff($previousTypes, $widgetTypes));
+    if (count($changedTypes) > 0) $eqLogic->renewConfigsWithTypes($changedTypes);
 
     return self::getWelcomeMsg($eqLogic, $userConnected, $versionJson['version'], $withType);
   }

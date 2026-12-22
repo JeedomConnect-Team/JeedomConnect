@@ -2675,6 +2675,336 @@
 			]
 		},
 		{
+			"type": "lock",
+			"name": "Serrure",
+			"img": "lockOn.webp",
+			"description": "Gère une serrure connectée",
+			"variables": [
+				{
+					"name": "room",
+					"descr": "Pièce"
+				},
+				{
+					"name": "statusText",
+					"descr": "Statut 'Verrouillée' ou 'Déverrouillée'"
+				},
+				{
+					"name": "battery",
+					"descr": "Niveau de batterie"
+				},
+				{
+					"name": "user",
+					"descr": "Dernier utilisateur"
+				}
+			],
+			"options": [
+				{
+					"id": "name",
+					"name": "Nom",
+					"required": true,
+					"category": "string"
+				},
+				{
+					"id": "nameDisplayed",
+					"name": "Nom d'affichage",
+					"description": "Nom affiché sur les pages de configuration. Si vide, alors le nom est utilisé.",
+					"category": "string"
+				},
+				{
+					"id": "subtitle",
+					"name": "Sous-titre",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "room",
+							"name": "Pièce"
+						},
+						{
+							"id": "elapsedTime",
+							"name": "Temps écoulé"
+						},
+						{
+							"id": "user",
+							"name": "Dernier utilisateur"
+						}
+					],
+					"description": "Information supplémentaire affichée sur le widget"
+				},
+				{
+					"id": "statusInfo",
+					"name": "Statut",
+					"required": true,
+					"category": "cmd",
+					"type": "info",
+					"description": "Etat de la serrure (Verrouillée=1, Déverrouillée=0)",
+					"generic_type": "LOCK_STATE"
+				},
+				{
+					"id": "lockAction",
+					"name": "Verrouiller",
+					"required": true,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo",
+					"description": "Verrouillage de la serrure",
+					"generic_type": "LOCK_CLOSE"
+				},
+				{
+					"id": "unlockAction",
+					"name": "Déverrouiller",
+					"required": true,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo",
+					"description": "Déverrouillage de la serrure",
+					"generic_type": "LOCK_OPEN"
+				},
+				{
+					"id": "openAction",
+					"name": "Ouvrir la porte",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"description": "Serrure capable de tirer le pêne : la porte s'ouvre"
+				},
+				{
+					"id": "doorInfo",
+					"name": "Porte",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Contact de la porte (Fermée=0, Ouverte=1)",
+					"generic_type": "OPENING"
+				},
+				{
+					"id": "batteryInfo",
+					"name": "Batterie",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Niveau de batterie en %",
+					"generic_type": "BATTERY"
+				},
+				{
+					"id": "userInfo",
+					"name": "Dernier utilisateur",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Nom de la dernière personne ayant utilisé la serrure"
+				},
+				{
+					"id": "image",
+					"name": "Image",
+					"required": false,
+					"category": "img"
+				},
+				{
+					"id": "statusImages",
+					"name": "Images sous conditions",
+					"required": false,
+					"category": "ifImgs"
+				},
+				{
+					"id": "moreWidgets",
+					"name": "Widgets supplémentaires",
+					"category": "widgets",
+					"description": "Widgets supplémentaires affichés dans la vue détails"
+				},
+				{
+					"id": "display",
+					"name": "Affichage forcé",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "widget",
+							"name": "Carte"
+						},
+						{
+							"id": "miniWidget",
+							"name": "Vignette"
+						},
+						{
+							"id": "bigWidget",
+							"name": "Grand widget"
+						},
+						{
+							"id": "detail",
+							"name": "Détail"
+						}
+					],
+					"description": "Affichage forcé du widget"
+				},
+				{
+					"id": "hideControlDevice",
+					"name": "Masquer l'appareil",
+					"category": "binary",
+					"description": "[Android 11+] Ne pas remonter ce widget dans les appareils contrôlés par Android"
+				},
+				{
+					"id": "allowOnUnlock",
+					"name": "Contrôle depuis l'écran de verrouillage",
+					"category": "binary",
+					"description": "[Android 13+] Autorise le contrôle de l'appareil depuis l'écran de verrouillage"
+				}
+			]
+		},
+		{
+			"type": "garage",
+			"name": "Porte de garage",
+			"img": "garageOpen.webp",
+			"description": "Gère une porte de garage (une commande par sens, ou une seule commande à impulsion)",
+			"variables": [
+				{
+					"name": "room",
+					"descr": "Pièce"
+				},
+				{
+					"name": "statusText",
+					"descr": "Statut 'Ouvert', 'Fermé', 'Ouverture...', 'Fermeture...' ou 'Entrouvert'"
+				}
+			],
+			"options": [
+				{
+					"id": "name",
+					"name": "Nom",
+					"required": true,
+					"category": "string"
+				},
+				{
+					"id": "nameDisplayed",
+					"name": "Nom d'affichage",
+					"description": "Nom affiché sur les pages de configuration. Si vide, alors le nom est utilisé.",
+					"category": "string"
+				},
+				{
+					"id": "subtitle",
+					"name": "Sous-titre",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "room",
+							"name": "Pièce"
+						},
+						{
+							"id": "elapsedTime",
+							"name": "Temps écoulé"
+						}
+					],
+					"description": "Information supplémentaire affichée sur le widget"
+				},
+				{
+					"id": "statusInfo",
+					"name": "Statut",
+					"required": true,
+					"category": "cmd",
+					"type": "info",
+					"description": "Etat de la porte : Fermé=0, Ouvert=1. Aussi reconnus : 252 fermeture en cours, 253 arrêtée, 254 ouverture en cours, 255 ouverte, une position de 2 à 99 %, ou les textes open, closed, opening, closing",
+					"generic_type": "GARAGE_STATE"
+				},
+				{
+					"id": "openAction",
+					"name": "Ouvrir",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"description": "Ouverture de la porte",
+					"generic_type": "GB_OPEN"
+				},
+				{
+					"id": "closeAction",
+					"name": "Fermer",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"description": "Fermeture de la porte",
+					"generic_type": "GB_CLOSE"
+				},
+				{
+					"id": "stopAction",
+					"name": "Arrêter",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"description": "Arrêt de la porte en mouvement"
+				},
+				{
+					"id": "toggleAction",
+					"name": "Impulsion",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"description": "Commande unique qui ouvre, arrête ou ferme la porte. Utilisée lorsque Ouvrir ou Fermer n'est pas renseigné",
+					"generic_type": "GB_TOGGLE"
+				},
+				{
+					"id": "image",
+					"name": "Image",
+					"required": false,
+					"category": "img"
+				},
+				{
+					"id": "statusImages",
+					"name": "Images sous conditions",
+					"required": false,
+					"category": "ifImgs"
+				},
+				{
+					"id": "moreWidgets",
+					"name": "Widgets supplémentaires",
+					"category": "widgets",
+					"description": "Widgets supplémentaires affichés dans la vue détails"
+				},
+				{
+					"id": "display",
+					"name": "Affichage forcé",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "widget",
+							"name": "Carte"
+						},
+						{
+							"id": "miniWidget",
+							"name": "Vignette"
+						},
+						{
+							"id": "bigWidget",
+							"name": "Grand widget"
+						},
+						{
+							"id": "detail",
+							"name": "Détail"
+						}
+					],
+					"description": "Affichage forcé du widget"
+				},
+				{
+					"id": "hideControlDevice",
+					"name": "Masquer l'appareil",
+					"category": "binary",
+					"description": "[Android 11+] Ne pas remonter ce widget dans les appareils contrôlés par Android"
+				},
+				{
+					"id": "allowOnUnlock",
+					"name": "Contrôle depuis l'écran de verrouillage",
+					"category": "binary",
+					"description": "[Android 13+] Autorise le contrôle de l'appareil depuis l'écran de verrouillage"
+				}
+			]
+		},
+		{
 			"type": "frontgate",
 			"name": "Portail coulissant",
 			"img": "gateOpen.webp",

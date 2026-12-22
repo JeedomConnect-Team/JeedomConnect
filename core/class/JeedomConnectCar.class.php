@@ -451,8 +451,8 @@ class JeedomConnectCar {
         'lights' => array('Lumières', array('single-light-switch', 'single-light-dim', 'single-light-color', 'group-light')),
         'switches' => array('Switch', array('plug', 'generic-switch', 'group-plug', 'component:switch')),
         'covers' => array('Volets', array('shutter', 'group-shutter')),
-        'openings' => array('Ouvertures', array('frontgate', 'door', 'window', 'group-door', 'group-window')),
-        'security' => array('Sécurité', array('alarm', 'pir', 'group-alarm', 'group-pir')),
+        'openings' => array('Ouvertures', array('frontgate', 'garage', 'door', 'window', 'group-door', 'group-window')),
+        'security' => array('Sécurité', array('lock', 'alarm', 'pir', 'group-alarm', 'group-pir')),
         'climate' => array('Climat', array('thermostat', 'air-con', 'temperature', 'humidity')),
         'scenarios' => array('Actions', array('scenario', 'generic-action-other', 'component:button')),
         'sensors' => array('Capteurs', array('generic-info-binary', 'generic-info-numeric', 'generic-info-string', 'power', 'brightness',
@@ -703,6 +703,22 @@ class JeedomConnectCar {
                     $bounds = self::getBounds($widget['positionAction'] ?? array(), $widget['statusInfo']);
                     $device['statusText'] = self::percent($position, $bounds) . ' %';
                     $device['status'] = $position > $bounds['min'] ? 'on' : 'off';
+                }
+                break;
+
+            case 'lock':
+            case 'garage':
+                // state unknown: nothing sent by a mere tap, one button per command
+                $on = $control['onAction'] ?? null;
+                $off = $control['offAction'] ?? null;
+                if (self::hasCmd($on) && self::hasCmd($off) && ($cmdData === null || $device['status'] !== null)) {
+                    $device['mode'] = 'toggle';
+                    $actions = array($on, $off);
+                } else if ($type == 'garage' && (self::hasCmd($on) || self::hasCmd($off))) {
+                    if (self::hasCmd($on)) $actions[] = array_merge(array('key' => 'open'), $on);
+                    if (self::hasCmd($off)) $actions[] = array_merge(array('key' => 'close'), $off);
+                    $device['mode'] = 'menu';
+                    $device['actions'] = $actions;
                 }
                 break;
 
