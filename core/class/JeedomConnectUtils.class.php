@@ -128,6 +128,7 @@ class JeedomConnectUtils {
                 'id' => $cmd->getId(),
                 'humanName' => '#' . $cmd->getHumanName() . '#',
                 'name' => $cmd->getName(),
+                'logicalId' => $cmd->getLogicalId(),
                 'type' => $cmd->getType(),
                 'subType' => $cmd->getSubType(),
                 'generic_type' => $cmd->getGeneric_type(),
@@ -149,9 +150,36 @@ class JeedomConnectUtils {
         foreach ($widgetConfig['options'] as $option) {
             if (isset($option['generic_type']) && $option['generic_type'] != '') {
                 $genericTypes[] = $option['generic_type'];
+                $genericTypes = array_merge($genericTypes, $option['generic_type_alt'] ?? array());
             }
         }
-        return array_unique($genericTypes);
+        return array_values(array_unique($genericTypes));
+    }
+
+    /**
+     * Command of an equipment for a widget option: the first one with its generic type, or the one
+     * with a preferred logicalId when several share it (weather plugins: temperature, its variation
+     * and the hourly forecast are all WEATHER_TEMPERATURE), else with another generic type used by
+     * some plugins (generic_type_alt)
+     *
+     * @param array $cmds
+     * @param array $option
+     * @return array|null
+     */
+    private static function findCmdForOption($cmds, $option) {
+        foreach (array_merge(array($option['generic_type']), $option['generic_type_alt'] ?? array()) as $genericType) {
+            $found = array_values(array_filter($cmds, function ($cmd) use ($genericType) {
+                return $cmd['generic_type'] == $genericType;
+            }));
+            if (count($found) == 0) continue;
+            foreach ($option['logicalIds'] ?? array() as $logicalId) {
+                foreach ($found as $cmd) {
+                    if (($cmd['logicalId'] ?? '') == $logicalId) return $cmd;
+                }
+            }
+            return $found[0];
+        }
+        return null;
     }
 
     /**
@@ -175,17 +203,17 @@ class JeedomConnectUtils {
             foreach ($_widgetConf['options'] as $option) {
                 if (isset($option['category']) && isset($option['generic_type'])) {
                     if ($option['category'] == 'cmd') {
-                        foreach ($eqLogicConfig['cmds'] as $cmds) {
-                            if ($cmds['generic_type'] != $option['generic_type']) continue;
-
-                            $current[$option['id']] = $cmds;
-                            break;
+                        $cmd = self::findCmdForOption($eqLogicConfig['cmds'], $option);
+                        if ($cmd !== null) {
+                            unset($cmd['logicalId']);
+                            $current[$option['id']] = $cmd;
                         }
                     }
                     if ($option['category'] == 'cmdList') {
                         $cmdList = [];
                         foreach ($eqLogicConfig['cmds'] as $cmds) {
                             if ($cmds['generic_type'] != $option['generic_type']) continue;
+                            unset($cmds['logicalId']);
                             array_push($cmdList, $cmds);
                         }
                         if (count($cmdList) > 0) {
@@ -1166,6 +1194,10 @@ class JeedomConnectUtils {
                 $cmdIds = array($widget['statusInfo']['id'] ?? null);
                 break;
 
+            case 'weather':
+                $cmdIds = array($widget['tempInfo']['id'] ?? null, $widget['statusInfo']['id'] ?? null);
+                break;
+
             case 'single-light-dim':
                 $cmdIds = array($widget['statusInfo']['id'] ?? null, $widget['brightInfo']['id'] ?? null);
                 break;
@@ -1297,11 +1329,11 @@ class JeedomConnectUtils {
     }
 
     /** widget types an app may not know yet: it lists those it knows at each connection (CONNECT widgetTypes) */
-    public static $_newWidgetTypes = array('lock', 'garage', 'siren');
+    public static $_newWidgetTypes = array('lock', 'garage', 'siren', 'weather');
 
     /**
      * Config sent to a phone whose app is older than some widget types: those widgets are sent as the
-     * nearest type it knows (lock, siren: switch, garage door: gate) instead of leaving a hole in its pages.
+     * nearest type it knows (lock, siren: switch, garage door: gate, weather: temperature) instead of leaving a hole in its pages.
      * Only in the answer: the stored config keeps the real type.
      *
      * @param array $config generated config
@@ -1332,6 +1364,11 @@ class JeedomConnectUtils {
                 $widget['type'] = 'generic-switch';
                 $widget['text0'] = 'Prête';
                 $widget['text1'] = 'En marche';
+                break;
+            case 'weather':
+                $widget['type'] = 'temperature';
+                $widget['statusInfo'] = $widget['tempInfo'] ?? null;
+                if (($widget['subtitle'] ?? '') == 'conditions') $widget['subtitle'] = '';
                 break;
             case 'garage':
                 $widget['type'] = 'frontgate';

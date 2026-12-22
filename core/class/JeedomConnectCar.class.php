@@ -207,6 +207,8 @@ class JeedomConnectCar {
     /** every info cmd of the widget (statusInfo, setpointInfo, playInfo...) + those of its name */
     private static function getCarInfoCmdIds($widget) {
         $ids = array();
+        // weather: only what its tile says, not the forecast
+        if (($widget['type'] ?? '') == 'weather') return JeedomConnectUtils::getInfosCmdIds($widget);
         foreach ($widget as $key => $value) {
             if (substr($key, -4) === 'Info' && is_array($value) && !empty($value['id'])) $ids[] = strval($value['id']);
         }
@@ -453,7 +455,7 @@ class JeedomConnectCar {
         'covers' => array('Volets', array('shutter', 'group-shutter')),
         'openings' => array('Ouvertures', array('frontgate', 'garage', 'door', 'window', 'group-door', 'group-window')),
         'security' => array('Sécurité', array('lock', 'alarm', 'siren', 'pir', 'group-alarm', 'group-pir')),
-        'climate' => array('Climat', array('thermostat', 'air-con', 'temperature', 'humidity')),
+        'climate' => array('Climat', array('thermostat', 'air-con', 'weather', 'temperature', 'humidity')),
         'scenarios' => array('Actions', array('scenario', 'generic-action-other', 'component:button')),
         'sensors' => array('Capteurs', array('generic-info-binary', 'generic-info-numeric', 'generic-info-string', 'power', 'brightness',
             'component:text', 'component:gauge')),

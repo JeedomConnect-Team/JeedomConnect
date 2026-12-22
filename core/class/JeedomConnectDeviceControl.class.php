@@ -362,6 +362,16 @@ class JeedomConnectDeviceControl {
                 }
                 break;
 
+            case 'weather':
+                $value = $cmdData[$widget['tempInfo']['id'] ?? ''] ?? '';
+                $texts = array(
+                    is_numeric($value) ? round($value, 1) . ' ' . (($widget['tempInfo']['unit'] ?? '') ?: '°C') : '',
+                    ucfirst(strval($cmdData[$widget['statusInfo']['id'] ?? ''] ?? ''))
+                );
+                $device['statusText'] = implode(' · ', array_filter($texts, 'strlen'));
+                $device['icon'] = 'ic_fluent_weather_partly_cloudy_day_24_regular';
+                break;
+
             case 'temperature':
                 $deviceType = "TYPE_THERMOSTAT";
                 $device['statusText'] = $cmdData[$widget['statusInfo']['id']] . ($widget['statusInfo']['unit'] ?? "");

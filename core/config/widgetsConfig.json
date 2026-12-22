@@ -3993,6 +3993,462 @@
 			]
 		},
 		{
+			"type": "weather",
+			"name": "Météo",
+			"img": "weather.webp",
+			"description": "Affiche la météo actuelle et les prévisions des 4 prochains jours",
+			"variables": [
+				{
+					"name": "room",
+					"descr": "Pièce"
+				},
+				{
+					"name": "value",
+					"descr": "Température"
+				},
+				{
+					"name": "conditions",
+					"descr": "Conditions météo"
+				},
+				{
+					"name": "min",
+					"descr": "Température minimale du jour"
+				},
+				{
+					"name": "max",
+					"descr": "Température maximale du jour"
+				}
+			],
+			"options": [
+				{
+					"id": "name",
+					"name": "Nom",
+					"required": true,
+					"category": "string"
+				},
+				{
+					"id": "nameDisplayed",
+					"name": "Nom d'affichage",
+					"description": "Nom affiché sur les pages de configuration. Si vide, alors le nom est utilisé.",
+					"category": "string"
+				},
+				{
+					"id": "subtitle",
+					"name": "Sous-titre",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "room",
+							"name": "Pièce"
+						},
+						{
+							"id": "elapsedTime",
+							"name": "Temps écoulé"
+						},
+						{
+							"id": "conditions",
+							"name": "Conditions"
+						}
+					],
+					"description": "Information supplémentaire affichée sur le widget"
+				},
+				{
+					"id": "statusInfo",
+					"name": "Conditions",
+					"required": true,
+					"category": "cmd",
+					"type": "info",
+					"description": "Conditions météo actuelles, en toutes lettres (Ensoleillé, Couvert, Averses...)",
+					"generic_type": "WEATHER_CONDITION",
+					"logicalIds": [
+						"condition"
+					]
+				},
+				{
+					"id": "tempInfo",
+					"name": "Température",
+					"required": true,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Température extérieure actuelle",
+					"generic_type": "WEATHER_TEMPERATURE",
+					"logicalIds": [
+						"temperature"
+					]
+				},
+				{
+					"id": "conditionIdInfo",
+					"name": "Code des conditions",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Code des conditions (OpenWeatherMap, WeatherAPI ou Météo-France), utilisé pour choisir l'icône. Sans lui, l'icône est choisie d'après le texte des conditions",
+					"generic_type": "WEATHER_CONDITION_ID",
+					"logicalIds": [
+						"condition_id"
+					]
+				},
+				{
+					"id": "tempMinInfo",
+					"name": "Température minimale",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Température minimale du jour",
+					"generic_type": "WEATHER_TEMPERATURE_MIN",
+					"generic_type_alt": [
+						"WEATHER_TEMPERATURE_MIN_0"
+					]
+				},
+				{
+					"id": "tempMaxInfo",
+					"name": "Température maximale",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Température maximale du jour",
+					"generic_type": "WEATHER_TEMPERATURE_MAX",
+					"generic_type_alt": [
+						"WEATHER_TEMPERATURE_MAX_0"
+					]
+				},
+				{
+					"id": "humidityInfo",
+					"name": "Humidité",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Humidité extérieure en %",
+					"generic_type": "WEATHER_HUMIDITY",
+					"logicalIds": [
+						"humidity"
+					]
+				},
+				{
+					"id": "windInfo",
+					"name": "Vent",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Vitesse du vent",
+					"generic_type": "WEATHER_WIND_SPEED",
+					"logicalIds": [
+						"wind_speed"
+					]
+				},
+				{
+					"id": "windDirInfo",
+					"name": "Direction du vent",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Direction du vent en degrés (0 = nord) ou en points cardinaux",
+					"generic_type": "WEATHER_WIND_DIRECTION",
+					"logicalIds": [
+						"wind_direction"
+					]
+				},
+				{
+					"id": "rainInfo",
+					"name": "Pluie",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Quantité de pluie, ou probabilité de pluie en %",
+					"generic_type": "WEATHER_RAIN",
+					"logicalIds": [
+						"rain"
+					]
+				},
+				{
+					"id": "pressureInfo",
+					"name": "Pression",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Pression atmosphérique",
+					"generic_type": "WEATHER_PRESSURE",
+					"logicalIds": [
+						"pressure"
+					]
+				},
+				{
+					"id": "sunriseInfo",
+					"name": "Lever du soleil",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Heure de lever du soleil (0745, 07:45 ou horodatage). Avec le coucher, affiche les icônes de nuit",
+					"generic_type": "WEATHER_SUNRISE",
+					"logicalIds": [
+						"sunrise"
+					]
+				},
+				{
+					"id": "sunsetInfo",
+					"name": "Coucher du soleil",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Heure de coucher du soleil (1830, 18:30 ou horodatage)",
+					"generic_type": "WEATHER_SUNSET",
+					"logicalIds": [
+						"sunset"
+					]
+				},
+				{
+					"id": "day1ConditionInfo",
+					"name": "Conditions J+1",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Conditions prévues à J+1, en toutes lettres",
+					"generic_type": "WEATHER_CONDITION_1"
+				},
+				{
+					"id": "day1ConditionIdInfo",
+					"name": "Code des conditions J+1",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Code des conditions prévues à J+1, utilisé pour choisir l'icône",
+					"generic_type": "WEATHER_CONDITION_ID_1"
+				},
+				{
+					"id": "day1TempMinInfo",
+					"name": "Température minimale J+1",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Température minimale prévue à J+1",
+					"generic_type": "WEATHER_TEMPERATURE_MIN_1"
+				},
+				{
+					"id": "day1TempMaxInfo",
+					"name": "Température maximale J+1",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Température maximale prévue à J+1",
+					"generic_type": "WEATHER_TEMPERATURE_MAX_1"
+				},
+				{
+					"id": "day1RainInfo",
+					"name": "Pluie J+1",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Pluie prévue à J+1 (quantité, ou probabilité en %)",
+					"generic_type": "WEATHER_RAIN_1"
+				},
+				{
+					"id": "day2ConditionInfo",
+					"name": "Conditions J+2",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Conditions prévues à J+2, en toutes lettres",
+					"generic_type": "WEATHER_CONDITION_2"
+				},
+				{
+					"id": "day2ConditionIdInfo",
+					"name": "Code des conditions J+2",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Code des conditions prévues à J+2, utilisé pour choisir l'icône",
+					"generic_type": "WEATHER_CONDITION_ID_2"
+				},
+				{
+					"id": "day2TempMinInfo",
+					"name": "Température minimale J+2",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Température minimale prévue à J+2",
+					"generic_type": "WEATHER_TEMPERATURE_MIN_2"
+				},
+				{
+					"id": "day2TempMaxInfo",
+					"name": "Température maximale J+2",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Température maximale prévue à J+2",
+					"generic_type": "WEATHER_TEMPERATURE_MAX_2"
+				},
+				{
+					"id": "day2RainInfo",
+					"name": "Pluie J+2",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Pluie prévue à J+2 (quantité, ou probabilité en %)",
+					"generic_type": "WEATHER_RAIN_2"
+				},
+				{
+					"id": "day3ConditionInfo",
+					"name": "Conditions J+3",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Conditions prévues à J+3, en toutes lettres",
+					"generic_type": "WEATHER_CONDITION_3"
+				},
+				{
+					"id": "day3ConditionIdInfo",
+					"name": "Code des conditions J+3",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Code des conditions prévues à J+3, utilisé pour choisir l'icône",
+					"generic_type": "WEATHER_CONDITION_ID_3"
+				},
+				{
+					"id": "day3TempMinInfo",
+					"name": "Température minimale J+3",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Température minimale prévue à J+3",
+					"generic_type": "WEATHER_TEMPERATURE_MIN_3"
+				},
+				{
+					"id": "day3TempMaxInfo",
+					"name": "Température maximale J+3",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Température maximale prévue à J+3",
+					"generic_type": "WEATHER_TEMPERATURE_MAX_3"
+				},
+				{
+					"id": "day3RainInfo",
+					"name": "Pluie J+3",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Pluie prévue à J+3 (quantité, ou probabilité en %)",
+					"generic_type": "WEATHER_RAIN_3"
+				},
+				{
+					"id": "day4ConditionInfo",
+					"name": "Conditions J+4",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Conditions prévues à J+4, en toutes lettres",
+					"generic_type": "WEATHER_CONDITION_4"
+				},
+				{
+					"id": "day4ConditionIdInfo",
+					"name": "Code des conditions J+4",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Code des conditions prévues à J+4, utilisé pour choisir l'icône",
+					"generic_type": "WEATHER_CONDITION_ID_4"
+				},
+				{
+					"id": "day4TempMinInfo",
+					"name": "Température minimale J+4",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Température minimale prévue à J+4",
+					"generic_type": "WEATHER_TEMPERATURE_MIN_4"
+				},
+				{
+					"id": "day4TempMaxInfo",
+					"name": "Température maximale J+4",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Température maximale prévue à J+4",
+					"generic_type": "WEATHER_TEMPERATURE_MAX_4"
+				},
+				{
+					"id": "day4RainInfo",
+					"name": "Pluie J+4",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Pluie prévue à J+4 (quantité, ou probabilité en %)",
+					"generic_type": "WEATHER_RAIN_4"
+				},
+				{
+					"id": "image",
+					"name": "Image",
+					"required": false,
+					"category": "img",
+					"description": "Image par défaut si aucune condition n'est remplie"
+				},
+				{
+					"id": "statusImages",
+					"name": "Images sous conditions",
+					"required": false,
+					"category": "ifImgs"
+				},
+				{
+					"id": "moreWidgets",
+					"name": "Widgets supplémentaires",
+					"category": "widgets",
+					"description": "Widgets supplémentaires affichés dans la vue détails"
+				},
+				{
+					"id": "display",
+					"name": "Affichage forcé",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "widget",
+							"name": "Carte"
+						},
+						{
+							"id": "miniWidget",
+							"name": "Vignette"
+						},
+						{
+							"id": "bigWidget",
+							"name": "Grand widget"
+						},
+						{
+							"id": "detail",
+							"name": "Détail"
+						}
+					],
+					"description": "Affichage forcé du widget"
+				},
+				{
+					"id": "hideControlDevice",
+					"name": "Masquer l'appareil",
+					"category": "binary",
+					"description": "[Android 11+] Ne pas remonter ce widget dans les appareils contrôlés par Android"
+				}
+			]
+		},
+		{
 			"type": "siren",
 			"name": "Sirène",
 			"img": "alarm_grey.webp",
