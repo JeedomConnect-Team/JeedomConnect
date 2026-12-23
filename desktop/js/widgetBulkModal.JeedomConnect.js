@@ -24,7 +24,7 @@ function refreshAddWidgetBulk() {
     var type = $("#widgetBulkList-select").val();
     var widget = widgetsList.widgets.find(i => i.type == type);
     if (widget == undefined) return;
-    $("#widgetImg").attr("src", "plugins/JeedomConnect/data/img/" + widget.img);
+    $("#widgetImg").attr("src", jcTypeImg(widget.type));
 
     $("#widgetDescription").html(widget.description);
 

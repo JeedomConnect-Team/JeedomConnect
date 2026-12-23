@@ -378,7 +378,7 @@ function refreshAddWidgets() {
 
     (type == 'jc') ? $('.searchForJCeq').show() : $('.searchForJCeq').hide();
 
-    $("#widgetImg").attr("src", "plugins/JeedomConnect/data/img/" + widget.img);
+    $("#widgetImg").attr("src", jcTypeImg(type, itemType == 'component'));
 
     $("#widgetDescription").html(widget.description);
 

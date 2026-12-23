@@ -653,3 +653,8 @@ function isIcon(icon) {
 	}
 	return false;
 }
+
+// icon of a type of widget (or component), drawn from the app's src/widgets/typeIcons.json
+function jcTypeImg(type, isComponent) {
+	return 'plugins/JeedomConnect/desktop/img/types/' + (isComponent ? 'component-' : '') + type + '.svg';
+}

@@ -162,14 +162,18 @@ class JeedomConnectWidget extends config {
 		$pluginImg = plugin::byId(self::$_plugin_id)->getPathImgIcon();
 
 		foreach ($widgetsConfigJonFile['components'] as $config) {
-			if (file_exists(__DIR__ . '/../../data/img/' . $config['img'])) {
+			if (file_exists(__DIR__ . '/../../desktop/img/types/component-' . $config['type'] . '.svg')) {
+				$imgPath['component-' . $config['type']] = 'plugins/JeedomConnect/desktop/img/types/component-' . $config['type'] . '.svg';
+			} elseif (file_exists(__DIR__ . '/../../data/img/' . $config['img'])) {
 				$imgPath['component-' . $config['type']] = 'plugins/JeedomConnect/data/img/' . $config['img'];
 			} else {
 				$imgPath['component-' . $config['type']] = $pluginImg;
 			}
 		}
 		foreach ($widgetsConfigJonFile['widgets'] as $config) {
-			if (file_exists(__DIR__ . '/../../data/img/' . $config['img'])) {
+			if (file_exists(__DIR__ . '/../../desktop/img/types/' . $config['type'] . '.svg')) {
+				$imgPath[$config['type']] = 'plugins/JeedomConnect/desktop/img/types/' . $config['type'] . '.svg';
+			} elseif (file_exists(__DIR__ . '/../../data/img/' . $config['img'])) {
 				$imgPath[$config['type']] = 'plugins/JeedomConnect/data/img/' . $config['img'];
 			} else {
 				$imgPath[$config['type']] = $pluginImg;
