@@ -207,8 +207,8 @@ class JeedomConnectCar {
     /** every info cmd of the widget (statusInfo, setpointInfo, playInfo...) + those of its name */
     private static function getCarInfoCmdIds($widget) {
         $ids = array();
-        // weather, energy, tempo: only what their tile says, not the forecast, the energies of the day nor the days left
-        if (in_array($widget['type'] ?? '', array('weather', 'energy', 'tempo'))) return JeedomConnectUtils::getInfosCmdIds($widget);
+        // only what their tile says, not the forecast, the energies of the day, the days left, the volume of a TV...
+        if (in_array($widget['type'] ?? '', array_merge(array('weather', 'energy', 'tempo'), JeedomConnectUtils::$_deviceTypes))) return JeedomConnectUtils::getInfosCmdIds($widget);
         foreach ($widget as $key => $value) {
             if (substr($key, -4) === 'Info' && is_array($value) && !empty($value['id'])) $ids[] = strval($value['id']);
         }
@@ -451,13 +451,13 @@ class JeedomConnectCar {
 
     private static $_typeGroups = array(
         'lights' => array('Lumières', array('single-light-switch', 'single-light-dim', 'single-light-color', 'group-light')),
-        'switches' => array('Switch', array('plug', 'generic-switch', 'group-plug', 'component:switch')),
+        'switches' => array('Switch', array('plug', 'generic-switch', 'group-plug', 'valve', 'tv-remote', 'component:switch')),
         'covers' => array('Volets', array('shutter', 'group-shutter')),
         'openings' => array('Ouvertures', array('frontgate', 'garage', 'door', 'window', 'group-door', 'group-window')),
-        'security' => array('Sécurité', array('lock', 'alarm', 'siren', 'pir', 'group-alarm', 'group-pir')),
-        'climate' => array('Climat', array('thermostat', 'air-con', 'weather', 'temperature', 'humidity')),
+        'security' => array('Sécurité', array('lock', 'alarm', 'siren', 'pir', 'group-alarm', 'group-pir', 'presence')),
+        'climate' => array('Climat', array('thermostat', 'air-con', 'weather', 'temperature', 'humidity', 'air-quality', 'fan', 'water-heater', 'humidifier')),
         'scenarios' => array('Actions', array('scenario', 'generic-action-other', 'component:button')),
-        'sensors' => array('Capteurs', array('generic-info-binary', 'generic-info-numeric', 'generic-info-string', 'power', 'energy', 'tempo', 'brightness',
+        'sensors' => array('Capteurs', array('generic-info-binary', 'generic-info-numeric', 'generic-info-string', 'power', 'energy', 'tempo', 'brightness', 'timer', 'counter',
             'component:text', 'component:gauge')),
     );
 

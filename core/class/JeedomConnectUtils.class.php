@@ -1207,6 +1207,40 @@ class JeedomConnectUtils {
                 $cmdIds = array($widget['todayInfo']['id'] ?? null, $widget['tomorrowInfo']['id'] ?? null, $widget['nowInfo']['id'] ?? null);
                 break;
 
+            case 'air-quality':
+                $cmdIds = array();
+                foreach (array('co2Info', 'aqiInfo', 'pm25Info', 'pm10Info', 'vocInfo', 'coInfo') as $key) $cmdIds[] = $widget[$key]['id'] ?? null;
+                break;
+
+            case 'fan':
+                $cmdIds = array($widget['statusInfo']['id'] ?? null, $widget['speedInfo']['id'] ?? null, $widget['modeInfo']['id'] ?? null);
+                break;
+
+            case 'water-heater':
+                $cmdIds = array($widget['statusInfo']['id'] ?? null, $widget['tempInfo']['id'] ?? null);
+                break;
+
+            case 'humidifier':
+                $cmdIds = array($widget['statusInfo']['id'] ?? null, $widget['humidityInfo']['id'] ?? null, $widget['tankInfo']['id'] ?? null);
+                break;
+
+            case 'valve':
+            case 'counter':
+                $cmdIds = array($widget['statusInfo']['id'] ?? null);
+                break;
+
+            case 'presence':
+                $cmdIds = is_array($widget['persons'] ?? null) ? array_column($widget['persons'], 'id') : array();
+                break;
+
+            case 'timer':
+                $cmdIds = array($widget['remainingInfo']['id'] ?? null, $widget['stateInfo']['id'] ?? null);
+                break;
+
+            case 'tv-remote':
+                $cmdIds = array($widget['statusInfo']['id'] ?? null, $widget['appInfo']['id'] ?? null, $widget['channelInfo']['id'] ?? null);
+                break;
+
             case 'single-light-dim':
                 $cmdIds = array($widget['statusInfo']['id'] ?? null, $widget['brightInfo']['id'] ?? null);
                 break;
@@ -1418,12 +1452,249 @@ class JeedomConnectUtils {
         return implode(' · ', array_filter($texts, 'strlen'));
     }
 
+    /** types described by getDeviceState */
+    public static $_deviceTypes = array('air-quality', 'fan', 'water-heater', 'humidifier', 'valve', 'presence', 'timer', 'counter', 'tv-remote');
+
+    /**
+     * State of the widget types of entities/devices.ts and entities/air.ts in the app, in words, for the
+     * car and the Device Controls. Same rules as the app: keep both in sync.
+     *
+     * @param array $widget
+     * @param array|null $cmdData values by cmd id
+     * @return array status ('on', 'off', null when unknown or without meaning) and statusText
+     */
+    public static function getDeviceState($widget, $cmdData) {
+        $value = function ($key) use ($widget, $cmdData) {
+            $cmd = $widget[$key] ?? null;
+            $res = is_array($cmd) ? ($cmdData[$cmd['id'] ?? ''] ?? '') : '';
+            // inverted like in the app (useWidget)
+            if (!empty($cmd['invert']) && is_numeric($res)) {
+                if (($cmd['subType'] ?? '') == 'binary') return 1 - $res;
+                if (($cmd['subType'] ?? '') == 'numeric') return (floatval($cmd['maxValue'] ?? 0) ?: 100) - $res;
+            }
+            return is_bool($res) ? intval($res) : trim(strval($res));
+        };
+        $number = function ($key) use ($value) {
+            $res = $value($key);
+            return is_numeric($res) ? floatval($res) : null;
+        };
+        $amount = function ($key, $unit = '') use ($widget, $number) {
+            $res = $number($key);
+            if ($res === null) return '';
+            $unit = strval($widget[$key]['unit'] ?? '') ?: $unit;
+            return round($res, abs($res) >= 100 ? 0 : 1) . ($unit == '' || mb_substr($unit, 0, 1) == '°' ? '' : ' ') . $unit;
+        };
+        $running = function ($res) {
+            if ($res === '' || $res === null) return null;
+            if (is_numeric($res)) return floatval($res) > 0;
+            return !preg_match('/\boff\b|\barr[êe]t|[ée]teint|stop|veille|idle|standby|repos|inacti|false|ferm[ée]|closed|\bnon\b/iu', $res);
+        };
+        $status = function ($on) {
+            return $on === null ? null : ($on ? 'on' : 'off');
+        };
+        $join = function (...$texts) {
+            return implode(' · ', array_filter($texts, 'strlen'));
+        };
+        $fraction = function ($key, $action = array()) use ($widget, $number) {
+            $res = $number($key);
+            if ($res === null) return null;
+            $bound = function ($name, $default) use ($widget, $key, $action) {
+                foreach (array($action, $widget[$key] ?? array()) as $cmd) {
+                    if (is_numeric($cmd[$name] ?? null)) return floatval($cmd[$name]);
+                }
+                return $default;
+            };
+            $min = $bound('minValue', 0);
+            $max = $bound('maxValue', 100);
+            return $max == $min ? 0 : max(0, min(1, ($res - $min) / ($max - $min)));
+        };
+
+        switch ($widget['type']) {
+            case 'air-quality':
+                list($level, $main) = self::getAirLevel($widget, $value);
+                if ($main === null) return array('status' => null, 'statusText' => '');
+                $names = array('co2Info' => 'CO₂', 'aqiInfo' => 'Indice', 'pm25Info' => 'PM2.5', 'pm10Info' => 'PM10', 'vocInfo' => 'COV', 'coInfo' => 'CO');
+                $units = array('co2Info' => 'ppm', 'pm25Info' => 'µg/m³', 'pm10Info' => 'µg/m³', 'coInfo' => 'ppm');
+                $levels = array('Bon', 'Moyen', 'Dégradé', 'Mauvais', 'Très mauvais');
+                return array('status' => null, 'statusText' => $join($level === null ? '' : $levels[$level],
+                    $names[$main] . ' ' . ($amount($main, $units[$main] ?? '') ?: $value($main))));
+
+            case 'fan':
+                $speedKey = !empty($widget['speedInfo']['id']) ? 'speedInfo' : ((($widget['statusInfo']['subType'] ?? '') == 'numeric' && !empty($widget['speedAction']['id'])) ? 'statusInfo' : null);
+                $on = $running($value('statusInfo'));
+                if ($on === null && $speedKey != null) $on = $running($value($speedKey));
+                if ($on === null) return array('status' => null, 'statusText' => $value('modeInfo'));
+                $speed = '';
+                $part = $speedKey == null ? null : $fraction($speedKey, $widget['speedAction'] ?? array());
+                if ($on && $part) {
+                    $min = floatval($widget['speedAction']['minValue'] ?? ($widget[$speedKey]['minValue'] ?? 0));
+                    $max = floatval(is_numeric($widget['speedAction']['maxValue'] ?? null) ? $widget['speedAction']['maxValue'] : (is_numeric($widget[$speedKey]['maxValue'] ?? null) ? $widget[$speedKey]['maxValue'] : 100));
+                    $steps = round(($max - $min) / ((floatval($widget['speedAction']['step'] ?? 0) ?: floatval($widget[$speedKey]['step'] ?? 0)) ?: 1));
+                    $speed = $steps >= 2 && $steps <= 6 ? 'Vitesse ' . round($part * $steps) : round($part * 100) . ' %';
+                }
+                return array('status' => $status($on), 'statusText' => !$on ? 'Arrêté' : ($join($value('modeInfo'), $speed) ?: 'En marche'));
+
+            case 'water-heater':
+                $res = $value('statusInfo');
+                $off = is_numeric($res) ? floatval($res) <= 0 : preg_match('/arr[êe]t|off|[ée]teint/iu', $res) && !preg_match('/chauf|chaud|heat/iu', $res);
+                $heating = is_numeric($res) ? floatval($res) > 0 : preg_match('/chauf|chaud|heat/iu', $res);
+                return array(
+                    'status' => $res === '' ? null : ($off ? 'off' : 'on'),
+                    'statusText' => $join($amount('tempInfo', '°C'), $res === '' ? '' : ($heating ? 'Chauffe' : ($off ? 'Arrêté' : 'En veille')))
+                );
+
+            case 'humidifier':
+                $dry = ($widget['kind'] ?? '') == 'dehumidifier';
+                $on = $running($value('statusInfo'));
+                $alert = false;
+                if (($widget['tankInfo']['subType'] ?? '') == 'numeric') {
+                    $level = $fraction('tankInfo');
+                    $alert = $level !== null && ($dry ? $level >= 0.95 : $level <= 0.05);
+                } else {
+                    $alert = $running($value('tankInfo')) === true;
+                }
+                return array('status' => $status($on), 'statusText' => $join($amount('humidityInfo', '%'),
+                    $alert ? ($dry ? 'Réservoir plein' : 'Réservoir vide') : ($on === null ? '' : (!$on ? 'Arrêté' : ($dry ? 'Déshumidifie' : 'Humidifie')))));
+
+            case 'valve':
+                $res = $value('statusInfo');
+                if ($res === '') return array('status' => null, 'statusText' => '');
+                $part = ($widget['statusInfo']['subType'] ?? '') == 'numeric' && !empty($widget['positionAction']['id'])
+                    ? $fraction('statusInfo', $widget['positionAction'])
+                    : (is_numeric($res) ? ($res <= 0 ? 0 : ($res > 1 && $res < 99 ? $res / 100 : 1)) : ($running($res) ? 1 : 0));
+                return array(
+                    'status' => $part > 0 ? 'on' : 'off',
+                    'statusText' => $part <= 0.005 ? 'Fermée' : ($part >= 0.995 ? 'Ouverte' : 'Ouverte ' . round($part * 100) . ' %')
+                );
+
+            case 'presence':
+                $known = 0;
+                $home = array();
+                $first = '';
+                foreach (is_array($widget['persons'] ?? null) ? $widget['persons'] : array() as $person) {
+                    $res = trim(strval($cmdData[$person['id'] ?? ''] ?? ''));
+                    if ($res === '' || preg_match('/^(unknown|unavailable|inconnu|none|null)$/i', $res)) continue;
+                    if (!empty($person['invert']) && is_numeric($res)) $res = $res > 0 ? 0 : 1;
+                    $known++;
+                    $here = is_numeric($res) ? floatval($res) > 0
+                        : preg_match('/^((à la |a la |at )?(home|maison|domicile|casa)|présente?|presente?|oui|yes|on|true|ici)\b/iu', $res) === 1;
+                    if ($here) $home[] = $person['name'] ?? '';
+                    $away = is_numeric($res) || preg_match('/^(not[ _]home|away|absente?|dehors|ext[ée]rieur|parti|non|no|off|false|out)\b/iu', $res);
+                    $first = $here ? 'À la maison' : ($away ? 'Absent' : $res);
+                }
+                if ($known == 0) return array('status' => null, 'statusText' => '');
+                $count = count($home);
+                $names = implode(', ', array_filter($home, 'strlen'));
+                return array(
+                    'status' => $count > 0 ? 'on' : 'off',
+                    // who is there rather than a mere count: nothing to open while driving
+                    'statusText' => $known == 1 ? $first : ($count == 0 ? 'Maison vide' : ($count == $known ? 'Tout le monde est là' : ($names ?: $count . '/' . $known . ' présents')))
+                );
+
+            case 'timer':
+                $res = $value('remainingInfo');
+                if ($res === '') return array('status' => null, 'statusText' => '');
+                if (preg_match('/^\d+(:\d{1,2}){1,2}$/', $res)) {
+                    $seconds = array_reduce(explode(':', $res), function ($total, $part) {
+                        return $total * 60 + intval($part);
+                    }, 0);
+                } else {
+                    $unit = ($widget['unit'] ?? '') ?: (preg_match('/^m(in|n)?/i', strval($widget['remainingInfo']['unit'] ?? '')) ? 'minutes' : 'seconds');
+                    $seconds = is_numeric($res) ? max(0, floatval($res)) * ($unit == 'minutes' ? 60 : 1) : 0;
+                }
+                if ($seconds <= 0) return array('status' => 'off', 'statusText' => 'Arrêté');
+                $state = $value('stateInfo');
+                $paused = $state !== '' && (preg_match('/paus/i', $state) || !$running($state));
+                // whole minutes: the value of the command, not a live countdown
+                $minutes = ceil($seconds / 60);
+                $left = $minutes < 60 ? $minutes . ' min' : floor($minutes / 60) . ' h ' . str_pad(strval($minutes % 60), 2, '0', STR_PAD_LEFT);
+                return array('status' => 'on', 'statusText' => ($paused ? 'En pause · ' : 'En cours · ') . $left);
+
+            case 'counter':
+                $goal = is_numeric($widget['goal'] ?? null) && $widget['goal'] > 0 ? ' / ' . floatval($widget['goal']) : '';
+                $res = $number('statusInfo');
+                $unit = strval($widget['statusInfo']['unit'] ?? '');
+                return array('status' => null, 'statusText' => $res === null ? '' : round($res, 2) . $goal . ($unit == '' ? '' : ' ' . $unit));
+
+            case 'tv-remote':
+                $on = $running($value('statusInfo'));
+                $channel = $value('channelInfo');
+                return array('status' => $status($on), 'statusText' => $on === false ? 'Eteint'
+                    : ($join($value('appInfo'), $channel === '' ? '' : 'Chaîne ' . $channel) ?: ($on ? 'Allumé' : '')));
+        }
+        return array('status' => null, 'statusText' => '');
+    }
+
+    /**
+     * Worst level (0 good .. 4 very bad) of an air quality widget and the measure that sets it, same
+     * thresholds as the app (entities/air.ts, where their sources are)
+     *
+     * @return array level (null when no measure has a scale), option id of the measure (null without any value)
+     */
+    private static function getAirLevel($widget, $value) {
+        $bounds = array(
+            'co2Info' => array(800, 1000, 1500, INF), 'aqiInfo' => array(50, 100, 150, 200), 'pm25Info' => array(5, 15, 50, 90),
+            'pm10Info' => array(15, 45, 120, 195), 'vocInfo' => array(300, 1000, 3000, 10000), 'coInfo' => array(9, 9, 9, 26)
+        );
+        $worst = null;
+        $main = null;
+        foreach ($bounds as $key => $limits) {
+            $res = $value($key);
+            if ($res === '') continue;
+            $level = null;
+            if (!is_numeric($res)) {
+                // an index given as a word; the other measures are numbers
+                if ($key != 'aqiInfo') continue;
+                foreach (array(
+                    4 => '/extr[êe]m|hazard|tr[èe]s (mauvais|d[ée]grad)|very (poor|bad|unhealthy)|heavily/iu',
+                    2 => '/d[ée]grad|moyenne? à|for sensitive|lightly|m[ée]diocre/iu', 3 => '/mauvais|poor|\bbad\b|unhealthy/iu',
+                    1 => '/moyen|fair|moderate|correct|acceptable/iu', 0 => '/\bbon|good|excellent|fresh/iu'
+                ) as $rank => $words) {
+                    if (preg_match($words, $res)) {
+                        $level = $rank;
+                        break;
+                    }
+                }
+            } else {
+                $number = floatval($res);
+                $unit = str_replace(array('μ', 'µ', '³', ' '), array('u', 'u', '3', ''), mb_strtolower(strval($widget[$key]['unit'] ?? '')));
+                $scale = null;
+                if ($key == 'aqiInfo') {
+                    $max = is_numeric($widget[$key]['maxValue'] ?? null) ? floatval($widget[$key]['maxValue']) : null;
+                    $scale = in_array($widget['indexScale'] ?? '', array('atmo', 'aqi')) ? $widget['indexScale']
+                        : ($max !== null && $max <= 10 ? 'atmo' : (($max !== null && $max >= 200) || $number > 10 ? 'aqi' : ''));
+                } else if ($key == 'vocInfo') {
+                    $factors = array('ug/m3' => 1, 'mg/m3' => 1000, 'ppb' => 4.5, 'ppm' => 4500);
+                    $number = key_exists($unit, $factors) ? $number * $factors[$unit] : null;
+                } else if ($key == 'coInfo') {
+                    if ($unit == 'mg/m3') $number = $number / 1.15;
+                } else if ($key != 'co2Info' && $unit == 'mg/m3') {
+                    $number = $number * 1000;
+                }
+                if ($scale === 'atmo') {
+                    $level = $number >= 1 ? min(intval(round($number)), 5) - 1 : null;
+                } else if ($scale !== '' && $number !== null) {
+                    $level = count(array_filter($limits, function ($limit) use ($number) {
+                        return $number > $limit;
+                    }));
+                }
+            }
+            if ($main === null || ($level ?? -1) > ($worst ?? -1)) {
+                $worst = $level;
+                $main = $key;
+            }
+        }
+        return array($worst, $main);
+    }
+
     /** widget types an app may not know yet: it lists those it knows at each connection (CONNECT widgetTypes) */
-    public static $_newWidgetTypes = array('lock', 'garage', 'siren', 'weather', 'energy', 'tempo');
+    public static $_newWidgetTypes = array('lock', 'garage', 'siren', 'weather', 'energy', 'tempo',
+        'air-quality', 'fan', 'water-heater', 'humidifier', 'valve', 'presence', 'timer', 'counter', 'tv-remote');
 
     /**
      * Config sent to a phone whose app is older than some widget types: those widgets are sent as the
-     * nearest type it knows (lock, siren: switch, garage door: gate, weather: temperature, energy: power, tempo: text) instead of leaving a hole in its pages.
+     * nearest type it knows (lock, siren: switch, garage door: gate, weather: temperature, energy: power, tempo: text,
+     * the others: switch or value) instead of leaving a hole in its pages.
      * Only in the answer: the stored config keeps the real type.
      *
      * @param array $config generated config
@@ -1441,6 +1712,11 @@ class JeedomConnectUtils {
     }
 
     private static function toOlderWidget($widget) {
+        // subtitles the older type doesn't have: it would show their id
+        if (in_array($widget['type'], self::$_deviceTypes) && in_array($widget['subtitle'] ?? '', array(
+            'measure', 'measures', 'climate', 'speed', 'mode', 'power', 'setpoint', 'level', 'energy',
+            'moisture', 'volume', 'flow', 'battery', 'home', 'away', 'duration', 'goal', 'app', 'channel'
+        ))) $widget['subtitle'] = '';
         switch ($widget['type']) {
             case 'lock':
                 $widget['type'] = 'generic-switch';
@@ -1470,6 +1746,49 @@ class JeedomConnectUtils {
                 $widget['type'] = 'generic-info-string';
                 $widget['statusInfo'] = $widget['todayInfo'] ?? null;
                 if (in_array($widget['subtitle'] ?? '', array('period', 'tomorrow', 'daysLeft'))) $widget['subtitle'] = '';
+                break;
+            case 'air-quality':
+                // the measure it has, CO2 first
+                $widget['type'] = 'generic-info-numeric';
+                foreach (array('co2Info', 'aqiInfo', 'pm25Info', 'pm10Info', 'vocInfo', 'coInfo') as $key) {
+                    if (empty($widget[$key]['id'])) continue;
+                    if (($widget[$key]['subType'] ?? '') == 'string') $widget['type'] = 'generic-info-string';
+                    $widget['statusInfo'] = $widget[$key];
+                    break;
+                }
+                break;
+            case 'fan':
+            case 'water-heater':
+            case 'humidifier':
+            case 'valve':
+            case 'tv-remote':
+                // a switch when it has a state and both commands, else its value or state
+                $valve = $widget['type'] == 'valve';
+                $on = $widget[$valve ? 'openAction' : 'onAction'] ?? ($widget['toggleAction'] ?? null);
+                $off = $widget[$valve ? 'closeAction' : 'offAction'] ?? ($widget['toggleAction'] ?? null);
+                if (!empty($widget['statusInfo']['id']) && !empty($on['id']) && !empty($off['id'])) {
+                    $widget['type'] = 'generic-switch';
+                    $widget['onAction'] = $on;
+                    $widget['offAction'] = $off;
+                    $widget['text0'] = $valve ? 'Fermée' : 'Arrêté';
+                    $widget['text1'] = $valve ? 'Ouverte' : 'En marche';
+                } else {
+                    $widget['statusInfo'] = $widget['tempInfo'] ?? ($widget['humidityInfo'] ?? ($widget['statusInfo'] ?? null));
+                    $widget['type'] = 'generic-info-string';
+                }
+                break;
+            case 'presence':
+                // the first person only: older types show one command
+                $person = $widget['persons'][0] ?? null;
+                $widget['type'] = 'generic-info-string';
+                $widget['statusInfo'] = is_array($person) ? array('id' => $person['id'], 'type' => 'info', 'subType' => 'string') : null;
+                break;
+            case 'timer':
+                $widget['type'] = 'generic-info-string';
+                $widget['statusInfo'] = $widget['remainingInfo'] ?? null;
+                break;
+            case 'counter':
+                $widget['type'] = 'generic-info-numeric';
                 break;
             case 'garage':
                 $widget['type'] = 'frontgate';

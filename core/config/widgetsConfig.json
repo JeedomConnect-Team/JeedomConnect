@@ -4982,6 +4982,2075 @@
 			]
 		},
 		{
+			"type": "air-quality",
+			"name": "Qualité de l'air",
+			"img": "airQuality.webp",
+			"description": "Qualité de l'air d'une pièce ou de l'extérieur : CO2, particules, COV, indice",
+			"variables": [
+				{
+					"name": "room",
+					"descr": "Pièce"
+				},
+				{
+					"name": "statusText",
+					"descr": "Etat affiché par le widget"
+				},
+				{
+					"name": "value",
+					"descr": "Valeur de la mesure principale"
+				},
+				{
+					"name": "level",
+					"descr": "Niveau : bon, moyen, dégradé, mauvais ou très mauvais"
+				},
+				{
+					"name": "measure",
+					"descr": "Mesure principale avec son nom et son unité"
+				},
+				{
+					"name": "measures",
+					"descr": "Toutes les mesures"
+				},
+				{
+					"name": "climate",
+					"descr": "Température et humidité"
+				}
+			],
+			"options": [
+				{
+					"id": "name",
+					"name": "Nom",
+					"required": true,
+					"category": "string"
+				},
+				{
+					"id": "nameDisplayed",
+					"name": "Nom d'affichage",
+					"description": "Nom affiché sur les pages de configuration. Si vide, alors le nom est utilisé.",
+					"category": "string"
+				},
+				{
+					"id": "subtitle",
+					"name": "Sous-titre",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "room",
+							"name": "Pièce"
+						},
+						{
+							"id": "elapsedTime",
+							"name": "Temps écoulé"
+						},
+						{
+							"id": "measure",
+							"name": "Mesure principale"
+						},
+						{
+							"id": "measures",
+							"name": "Toutes les mesures"
+						},
+						{
+							"id": "climate",
+							"name": "Température et humidité"
+						}
+					],
+					"description": "Information supplémentaire affichée sur le widget"
+				},
+				{
+					"id": "co2Info",
+					"name": "CO2",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Concentration en CO2 (ppm)",
+					"generic_type": "CO2"
+				},
+				{
+					"id": "aqiInfo",
+					"name": "Indice de qualité de l'air",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Indice donné par une station ou un service, voir Echelle de l'indice",
+					"generic_type": "AIR_QUALITY"
+				},
+				{
+					"id": "pm25Info",
+					"name": "Particules fines PM2.5",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Concentration en PM2.5 (µg/m³)"
+				},
+				{
+					"id": "pm10Info",
+					"name": "Particules PM10",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Concentration en PM10 (µg/m³)"
+				},
+				{
+					"id": "vocInfo",
+					"name": "COV",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Composés organiques volatils, en µg/m³, mg/m³ ou ppb selon l'unité de la commande"
+				},
+				{
+					"id": "coInfo",
+					"name": "Monoxyde de carbone (CO)",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Concentration en CO (ppm). Ne remplace pas un détecteur de monoxyde de carbone",
+					"generic_type": "CO"
+				},
+				{
+					"id": "tempInfo",
+					"name": "Température",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric"
+				},
+				{
+					"id": "humidityInfo",
+					"name": "Humidité",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric"
+				},
+				{
+					"id": "noiseInfo",
+					"name": "Bruit",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Niveau sonore (dB)"
+				},
+				{
+					"id": "indexScale",
+					"name": "Echelle de l'indice",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "atmo",
+							"name": "ATMO (1 à 6)"
+						},
+						{
+							"id": "aqi",
+							"name": "AQI (0 à 500)"
+						}
+					],
+					"description": "Echelle de l'indice de qualité de l'air. Si vide, elle est choisie d'après la valeur"
+				},
+				{
+					"id": "image",
+					"name": "Image",
+					"required": false,
+					"category": "img"
+				},
+				{
+					"id": "statusImages",
+					"name": "Images sous conditions",
+					"required": false,
+					"category": "ifImgs"
+				},
+				{
+					"id": "moreWidgets",
+					"name": "Widgets supplémentaires",
+					"category": "widgets",
+					"description": "Widgets supplémentaires affichés dans la vue détails"
+				},
+				{
+					"id": "display",
+					"name": "Affichage forcé",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "widget",
+							"name": "Carte"
+						},
+						{
+							"id": "miniWidget",
+							"name": "Vignette"
+						},
+						{
+							"id": "bigWidget",
+							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
+							"id": "detail",
+							"name": "Détail"
+						}
+					],
+					"description": "Affichage forcé du widget"
+				},
+				{
+					"id": "hideControlDevice",
+					"name": "Masquer l'appareil",
+					"category": "binary",
+					"description": "[Android 11+] Ne pas remonter ce widget dans les appareils contrôlés par Android"
+				}
+			]
+		},
+		{
+			"type": "fan",
+			"name": "Ventilation",
+			"img": "fan.webp",
+			"description": "Gère un ventilateur ou une VMC : marche, vitesses, oscillation et modes",
+			"variables": [
+				{
+					"name": "room",
+					"descr": "Pièce"
+				},
+				{
+					"name": "statusText",
+					"descr": "Etat affiché par le widget"
+				},
+				{
+					"name": "speed",
+					"descr": "Vitesse"
+				},
+				{
+					"name": "mode",
+					"descr": "Mode en cours"
+				},
+				{
+					"name": "power",
+					"descr": "Puissance"
+				}
+			],
+			"options": [
+				{
+					"id": "name",
+					"name": "Nom",
+					"required": true,
+					"category": "string"
+				},
+				{
+					"id": "nameDisplayed",
+					"name": "Nom d'affichage",
+					"description": "Nom affiché sur les pages de configuration. Si vide, alors le nom est utilisé.",
+					"category": "string"
+				},
+				{
+					"id": "subtitle",
+					"name": "Sous-titre",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "room",
+							"name": "Pièce"
+						},
+						{
+							"id": "elapsedTime",
+							"name": "Temps écoulé"
+						},
+						{
+							"id": "speed",
+							"name": "Vitesse"
+						},
+						{
+							"id": "mode",
+							"name": "Mode"
+						},
+						{
+							"id": "power",
+							"name": "Puissance"
+						}
+					],
+					"description": "Information supplémentaire affichée sur le widget"
+				},
+				{
+					"id": "statusInfo",
+					"name": "Etat",
+					"required": true,
+					"category": "cmd",
+					"type": "info",
+					"description": "Etat du ventilateur (Arrêt=0), ou sa vitesse",
+					"generic_type": "FAN_SPEED_STATE"
+				},
+				{
+					"id": "speedInfo",
+					"name": "Vitesse",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Vitesse en cours, si elle n'est pas donnée par l'état"
+				},
+				{
+					"id": "onAction",
+					"name": "Allumer",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo"
+				},
+				{
+					"id": "offAction",
+					"name": "Eteindre",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo"
+				},
+				{
+					"id": "speedAction",
+					"name": "Régler la vitesse",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "slider",
+					"value": "speedInfo",
+					"description": "Curseur de vitesse. Avec une plage de 2 à 6 valeurs (1, 2, 3...), le widget propose une touche par vitesse",
+					"generic_type": "FAN_SPEED"
+				},
+				{
+					"id": "swingInfo",
+					"name": "Oscillation",
+					"required": false,
+					"category": "cmd",
+					"type": "info"
+				},
+				{
+					"id": "swingOnAction",
+					"name": "Activer l'oscillation",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "swingInfo"
+				},
+				{
+					"id": "swingOffAction",
+					"name": "Arrêter l'oscillation",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "swingInfo"
+				},
+				{
+					"id": "modeInfo",
+					"name": "Mode",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Mode en cours : le nom de l'un des modes ci-dessous, tel que votre équipement le donne"
+				},
+				{
+					"id": "modes",
+					"name": "Modes",
+					"required": false,
+					"category": "cmdList",
+					"description": "Liste d'actions, une par mode ou par vitesse (Petite vitesse, Grande vitesse, Auto...)",
+					"options": {
+						"type": "action",
+						"subtype": "other",
+						"hasIcon": false,
+						"hasImage": true,
+						"hasName": true
+					}
+				},
+				{
+					"id": "powerInfo",
+					"name": "Puissance",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Puissance consommée"
+				},
+				{
+					"id": "image",
+					"name": "Image",
+					"required": false,
+					"category": "img"
+				},
+				{
+					"id": "statusImages",
+					"name": "Images sous conditions",
+					"required": false,
+					"category": "ifImgs"
+				},
+				{
+					"id": "moreWidgets",
+					"name": "Widgets supplémentaires",
+					"category": "widgets",
+					"description": "Widgets supplémentaires affichés dans la vue détails"
+				},
+				{
+					"id": "display",
+					"name": "Affichage forcé",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "widget",
+							"name": "Carte"
+						},
+						{
+							"id": "miniWidget",
+							"name": "Vignette"
+						},
+						{
+							"id": "bigWidget",
+							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
+							"id": "detail",
+							"name": "Détail"
+						}
+					],
+					"description": "Affichage forcé du widget"
+				},
+				{
+					"id": "hideControlDevice",
+					"name": "Masquer l'appareil",
+					"category": "binary",
+					"description": "[Android 11+] Ne pas remonter ce widget dans les appareils contrôlés par Android"
+				},
+				{
+					"id": "allowOnUnlock",
+					"name": "Contrôle depuis l'écran de verrouillage",
+					"category": "binary",
+					"description": "[Android 13+] Autorise le contrôle de l'appareil depuis l'écran de verrouillage"
+				}
+			]
+		},
+		{
+			"type": "water-heater",
+			"name": "Chauffe-eau",
+			"img": "waterHeater.webp",
+			"description": "Gère un chauffe-eau ou un ballon d'eau chaude : température, chauffe, modes et consommation",
+			"variables": [
+				{
+					"name": "room",
+					"descr": "Pièce"
+				},
+				{
+					"name": "statusText",
+					"descr": "Etat affiché par le widget"
+				},
+				{
+					"name": "value",
+					"descr": "Température de l'eau"
+				},
+				{
+					"name": "setpoint",
+					"descr": "Consigne"
+				},
+				{
+					"name": "level",
+					"descr": "Eau chaude disponible"
+				},
+				{
+					"name": "mode",
+					"descr": "Mode en cours"
+				},
+				{
+					"name": "power",
+					"descr": "Puissance"
+				},
+				{
+					"name": "energy",
+					"descr": "Consommation du jour"
+				}
+			],
+			"options": [
+				{
+					"id": "name",
+					"name": "Nom",
+					"required": true,
+					"category": "string"
+				},
+				{
+					"id": "nameDisplayed",
+					"name": "Nom d'affichage",
+					"description": "Nom affiché sur les pages de configuration. Si vide, alors le nom est utilisé.",
+					"category": "string"
+				},
+				{
+					"id": "subtitle",
+					"name": "Sous-titre",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "room",
+							"name": "Pièce"
+						},
+						{
+							"id": "elapsedTime",
+							"name": "Temps écoulé"
+						},
+						{
+							"id": "setpoint",
+							"name": "Consigne"
+						},
+						{
+							"id": "level",
+							"name": "Eau chaude disponible"
+						},
+						{
+							"id": "mode",
+							"name": "Mode"
+						},
+						{
+							"id": "power",
+							"name": "Puissance"
+						},
+						{
+							"id": "energy",
+							"name": "Consommation du jour"
+						}
+					],
+					"description": "Information supplémentaire affichée sur le widget"
+				},
+				{
+					"id": "statusInfo",
+					"name": "Etat",
+					"required": true,
+					"category": "cmd",
+					"type": "info",
+					"description": "Etat du chauffe-eau (Chauffe=1, Arrêt=0), ou un texte (Chauffe, Veille, Arrêt...)"
+				},
+				{
+					"id": "tempInfo",
+					"name": "Température de l'eau",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric"
+				},
+				{
+					"id": "setpointInfo",
+					"name": "Info Consigne",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric"
+				},
+				{
+					"id": "setpointAction",
+					"name": "Consigne",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "slider",
+					"value": "setpointInfo"
+				},
+				{
+					"id": "onAction",
+					"name": "Allumer",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo"
+				},
+				{
+					"id": "offAction",
+					"name": "Eteindre",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo"
+				},
+				{
+					"id": "levelInfo",
+					"name": "Eau chaude disponible",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Quantité d'eau chaude restante, en % ou en litres (indiquez alors le maximum de la commande)"
+				},
+				{
+					"id": "modeInfo",
+					"name": "Mode",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Mode en cours : le nom de l'un des modes ci-dessous, tel que votre équipement le donne"
+				},
+				{
+					"id": "modes",
+					"name": "Modes",
+					"required": false,
+					"category": "cmdList",
+					"description": "Liste d'actions, une par mode (Auto, Forcé, Absence...)",
+					"options": {
+						"type": "action",
+						"subtype": "other",
+						"hasIcon": false,
+						"hasImage": true,
+						"hasName": true
+					}
+				},
+				{
+					"id": "powerInfo",
+					"name": "Puissance",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Puissance consommée"
+				},
+				{
+					"id": "energyInfo",
+					"name": "Consommation du jour",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Énergie consommée aujourd'hui"
+				},
+				{
+					"id": "image",
+					"name": "Image",
+					"required": false,
+					"category": "img"
+				},
+				{
+					"id": "statusImages",
+					"name": "Images sous conditions",
+					"required": false,
+					"category": "ifImgs"
+				},
+				{
+					"id": "moreWidgets",
+					"name": "Widgets supplémentaires",
+					"category": "widgets",
+					"description": "Widgets supplémentaires affichés dans la vue détails"
+				},
+				{
+					"id": "display",
+					"name": "Affichage forcé",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "widget",
+							"name": "Carte"
+						},
+						{
+							"id": "miniWidget",
+							"name": "Vignette"
+						},
+						{
+							"id": "bigWidget",
+							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
+							"id": "detail",
+							"name": "Détail"
+						}
+					],
+					"description": "Affichage forcé du widget"
+				},
+				{
+					"id": "hideControlDevice",
+					"name": "Masquer l'appareil",
+					"category": "binary",
+					"description": "[Android 11+] Ne pas remonter ce widget dans les appareils contrôlés par Android"
+				},
+				{
+					"id": "allowOnUnlock",
+					"name": "Contrôle depuis l'écran de verrouillage",
+					"category": "binary",
+					"description": "[Android 13+] Autorise le contrôle de l'appareil depuis l'écran de verrouillage"
+				}
+			]
+		},
+		{
+			"type": "humidifier",
+			"name": "Humidificateur",
+			"img": "humidifier.webp",
+			"description": "Gère un humidificateur ou un déshumidificateur : humidité, consigne, réservoir et modes",
+			"variables": [
+				{
+					"name": "room",
+					"descr": "Pièce"
+				},
+				{
+					"name": "statusText",
+					"descr": "Etat affiché par le widget"
+				},
+				{
+					"name": "value",
+					"descr": "Humidité mesurée"
+				},
+				{
+					"name": "setpoint",
+					"descr": "Consigne"
+				},
+				{
+					"name": "level",
+					"descr": "Niveau du réservoir"
+				},
+				{
+					"name": "mode",
+					"descr": "Mode en cours"
+				},
+				{
+					"name": "power",
+					"descr": "Puissance"
+				}
+			],
+			"options": [
+				{
+					"id": "name",
+					"name": "Nom",
+					"required": true,
+					"category": "string"
+				},
+				{
+					"id": "nameDisplayed",
+					"name": "Nom d'affichage",
+					"description": "Nom affiché sur les pages de configuration. Si vide, alors le nom est utilisé.",
+					"category": "string"
+				},
+				{
+					"id": "subtitle",
+					"name": "Sous-titre",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "room",
+							"name": "Pièce"
+						},
+						{
+							"id": "elapsedTime",
+							"name": "Temps écoulé"
+						},
+						{
+							"id": "setpoint",
+							"name": "Consigne"
+						},
+						{
+							"id": "level",
+							"name": "Niveau du réservoir"
+						},
+						{
+							"id": "mode",
+							"name": "Mode"
+						},
+						{
+							"id": "power",
+							"name": "Puissance"
+						}
+					],
+					"description": "Information supplémentaire affichée sur le widget"
+				},
+				{
+					"id": "kind",
+					"name": "Type d'appareil",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "humidifier",
+							"name": "Humidificateur"
+						},
+						{
+							"id": "dehumidifier",
+							"name": "Déshumidificateur"
+						}
+					],
+					"description": "Humidificateur si vide"
+				},
+				{
+					"id": "statusInfo",
+					"name": "Etat",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Etat de l'appareil (En marche=1, Arrêt=0)"
+				},
+				{
+					"id": "humidityInfo",
+					"name": "Humidité mesurée",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Humidité de la pièce en %"
+				},
+				{
+					"id": "setpointInfo",
+					"name": "Info Consigne",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Humidité demandée en %",
+					"generic_type": "HUMIDITY_SETPOINT"
+				},
+				{
+					"id": "setpointAction",
+					"name": "Consigne",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "slider",
+					"value": "setpointInfo",
+					"generic_type": "HUMIDITY_SET_SETPOINT"
+				},
+				{
+					"id": "onAction",
+					"name": "Allumer",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo"
+				},
+				{
+					"id": "offAction",
+					"name": "Eteindre",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo"
+				},
+				{
+					"id": "tankInfo",
+					"name": "Réservoir",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Niveau d'eau en %, ou alerte (1 = réservoir vide pour un humidificateur, plein pour un déshumidificateur)"
+				},
+				{
+					"id": "modeInfo",
+					"name": "Mode",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Mode en cours : le nom de l'un des modes ci-dessous, tel que votre équipement le donne"
+				},
+				{
+					"id": "modes",
+					"name": "Modes",
+					"required": false,
+					"category": "cmdList",
+					"description": "Liste d'actions, une par mode (Auto, Nuit, Turbo...)",
+					"options": {
+						"type": "action",
+						"subtype": "other",
+						"hasIcon": false,
+						"hasImage": true,
+						"hasName": true
+					}
+				},
+				{
+					"id": "powerInfo",
+					"name": "Puissance",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Puissance consommée"
+				},
+				{
+					"id": "image",
+					"name": "Image",
+					"required": false,
+					"category": "img"
+				},
+				{
+					"id": "statusImages",
+					"name": "Images sous conditions",
+					"required": false,
+					"category": "ifImgs"
+				},
+				{
+					"id": "moreWidgets",
+					"name": "Widgets supplémentaires",
+					"category": "widgets",
+					"description": "Widgets supplémentaires affichés dans la vue détails"
+				},
+				{
+					"id": "display",
+					"name": "Affichage forcé",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "widget",
+							"name": "Carte"
+						},
+						{
+							"id": "miniWidget",
+							"name": "Vignette"
+						},
+						{
+							"id": "bigWidget",
+							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
+							"id": "detail",
+							"name": "Détail"
+						}
+					],
+					"description": "Affichage forcé du widget"
+				},
+				{
+					"id": "hideControlDevice",
+					"name": "Masquer l'appareil",
+					"category": "binary",
+					"description": "[Android 11+] Ne pas remonter ce widget dans les appareils contrôlés par Android"
+				},
+				{
+					"id": "allowOnUnlock",
+					"name": "Contrôle depuis l'écran de verrouillage",
+					"category": "binary",
+					"description": "[Android 13+] Autorise le contrôle de l'appareil depuis l'écran de verrouillage"
+				}
+			]
+		},
+		{
+			"type": "valve",
+			"name": "Vanne / arrosage",
+			"img": "valve.webp",
+			"description": "Gère une vanne d'eau, de gaz ou d'arrosage : ouverture, durée, débit et humidité du sol",
+			"variables": [
+				{
+					"name": "room",
+					"descr": "Pièce"
+				},
+				{
+					"name": "statusText",
+					"descr": "Etat affiché par le widget"
+				},
+				{
+					"name": "remaining",
+					"descr": "Temps restant"
+				},
+				{
+					"name": "flow",
+					"descr": "Débit d'eau"
+				},
+				{
+					"name": "volume",
+					"descr": "Volume d'eau"
+				},
+				{
+					"name": "moisture",
+					"descr": "Humidité du sol"
+				},
+				{
+					"name": "battery",
+					"descr": "Niveau de batterie"
+				},
+				{
+					"name": "power",
+					"descr": "Puissance"
+				}
+			],
+			"options": [
+				{
+					"id": "name",
+					"name": "Nom",
+					"required": true,
+					"category": "string"
+				},
+				{
+					"id": "nameDisplayed",
+					"name": "Nom d'affichage",
+					"description": "Nom affiché sur les pages de configuration. Si vide, alors le nom est utilisé.",
+					"category": "string"
+				},
+				{
+					"id": "subtitle",
+					"name": "Sous-titre",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "room",
+							"name": "Pièce"
+						},
+						{
+							"id": "elapsedTime",
+							"name": "Temps écoulé"
+						},
+						{
+							"id": "moisture",
+							"name": "Humidité du sol"
+						},
+						{
+							"id": "volume",
+							"name": "Volume d'eau"
+						},
+						{
+							"id": "flow",
+							"name": "Débit d'eau"
+						},
+						{
+							"id": "battery",
+							"name": "Batterie"
+						}
+					],
+					"description": "Information supplémentaire affichée sur le widget"
+				},
+				{
+					"id": "kind",
+					"name": "Type de vanne",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "garden",
+							"name": "Arrosage"
+						},
+						{
+							"id": "water",
+							"name": "Eau"
+						},
+						{
+							"id": "gas",
+							"name": "Gaz"
+						}
+					],
+					"description": "Arrosage si vide"
+				},
+				{
+					"id": "statusInfo",
+					"name": "Etat",
+					"required": true,
+					"category": "cmd",
+					"type": "info",
+					"description": "Etat de la vanne (Ouverte=1, Fermée=0), ou son ouverture en %"
+				},
+				{
+					"id": "openAction",
+					"name": "Ouvrir",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo"
+				},
+				{
+					"id": "closeAction",
+					"name": "Fermer",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo"
+				},
+				{
+					"id": "stopAction",
+					"name": "Arrêter",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"description": "Arrête la vanne en cours de mouvement"
+				},
+				{
+					"id": "positionAction",
+					"name": "Régler l'ouverture",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "slider",
+					"value": "statusInfo",
+					"description": "Curseur d'ouverture, pour une vanne dont l'état donne l'ouverture en %"
+				},
+				{
+					"id": "durationAction",
+					"name": "Ouvrir pendant",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "slider",
+					"description": "Curseur qui ouvre la vanne pour une durée, en minutes"
+				},
+				{
+					"id": "remainingInfo",
+					"name": "Temps restant",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Temps restant avant la fermeture, en minutes (ou en secondes si c'est l'unité de la commande)"
+				},
+				{
+					"id": "flowInfo",
+					"name": "Débit d'eau",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric"
+				},
+				{
+					"id": "volumeInfo",
+					"name": "Volume d'eau",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Volume d'eau du jour ou du dernier arrosage"
+				},
+				{
+					"id": "moistureInfo",
+					"name": "Humidité du sol",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric"
+				},
+				{
+					"id": "batteryInfo",
+					"name": "Batterie",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Niveau de batterie en %"
+				},
+				{
+					"id": "image",
+					"name": "Image",
+					"required": false,
+					"category": "img"
+				},
+				{
+					"id": "statusImages",
+					"name": "Images sous conditions",
+					"required": false,
+					"category": "ifImgs"
+				},
+				{
+					"id": "moreWidgets",
+					"name": "Widgets supplémentaires",
+					"category": "widgets",
+					"description": "Widgets supplémentaires affichés dans la vue détails"
+				},
+				{
+					"id": "display",
+					"name": "Affichage forcé",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "widget",
+							"name": "Carte"
+						},
+						{
+							"id": "miniWidget",
+							"name": "Vignette"
+						},
+						{
+							"id": "bigWidget",
+							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
+							"id": "detail",
+							"name": "Détail"
+						}
+					],
+					"description": "Affichage forcé du widget"
+				},
+				{
+					"id": "hideControlDevice",
+					"name": "Masquer l'appareil",
+					"category": "binary",
+					"description": "[Android 11+] Ne pas remonter ce widget dans les appareils contrôlés par Android"
+				},
+				{
+					"id": "allowOnUnlock",
+					"name": "Contrôle depuis l'écran de verrouillage",
+					"category": "binary",
+					"description": "[Android 13+] Autorise le contrôle de l'appareil depuis l'écran de verrouillage"
+				}
+			]
+		},
+		{
+			"type": "presence",
+			"name": "Présence",
+			"img": "presence.webp",
+			"description": "Montre qui est à la maison",
+			"variables": [
+				{
+					"name": "room",
+					"descr": "Pièce"
+				},
+				{
+					"name": "statusText",
+					"descr": "Etat affiché par le widget"
+				},
+				{
+					"name": "home",
+					"descr": "Noms des personnes présentes"
+				},
+				{
+					"name": "away",
+					"descr": "Noms des personnes absentes"
+				},
+				{
+					"name": "count",
+					"descr": "Nombre de personnes présentes"
+				}
+			],
+			"options": [
+				{
+					"id": "name",
+					"name": "Nom",
+					"required": true,
+					"category": "string"
+				},
+				{
+					"id": "nameDisplayed",
+					"name": "Nom d'affichage",
+					"description": "Nom affiché sur les pages de configuration. Si vide, alors le nom est utilisé.",
+					"category": "string"
+				},
+				{
+					"id": "subtitle",
+					"name": "Sous-titre",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "room",
+							"name": "Pièce"
+						},
+						{
+							"id": "elapsedTime",
+							"name": "Temps écoulé"
+						},
+						{
+							"id": "home",
+							"name": "Personnes présentes"
+						},
+						{
+							"id": "away",
+							"name": "Personnes absentes"
+						}
+					],
+					"description": "Information supplémentaire affichée sur le widget"
+				},
+				{
+					"id": "persons",
+					"name": "Personnes",
+					"required": true,
+					"category": "cmdList",
+					"description": "Une info par personne : 1 si elle est à la maison, 0 si elle est absente, ou le nom du lieu où elle se trouve. Donnez à chacune un nom et, si vous le voulez, une photo",
+					"options": {
+						"type": "info",
+						"hasIcon": false,
+						"hasImage": true,
+						"hasName": true
+					}
+				},
+				{
+					"id": "image",
+					"name": "Image",
+					"required": false,
+					"category": "img"
+				},
+				{
+					"id": "statusImages",
+					"name": "Images sous conditions",
+					"required": false,
+					"category": "ifImgs"
+				},
+				{
+					"id": "moreWidgets",
+					"name": "Widgets supplémentaires",
+					"category": "widgets",
+					"description": "Widgets supplémentaires affichés dans la vue détails"
+				},
+				{
+					"id": "display",
+					"name": "Affichage forcé",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "widget",
+							"name": "Carte"
+						},
+						{
+							"id": "miniWidget",
+							"name": "Vignette"
+						},
+						{
+							"id": "bigWidget",
+							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
+							"id": "detail",
+							"name": "Détail"
+						}
+					],
+					"description": "Affichage forcé du widget"
+				},
+				{
+					"id": "hideControlDevice",
+					"name": "Masquer l'appareil",
+					"category": "binary",
+					"description": "[Android 11+] Ne pas remonter ce widget dans les appareils contrôlés par Android"
+				}
+			]
+		},
+		{
+			"type": "timer",
+			"name": "Minuteur",
+			"img": "timer.webp",
+			"description": "Affiche et commande un minuteur ou un compte à rebours",
+			"variables": [
+				{
+					"name": "room",
+					"descr": "Pièce"
+				},
+				{
+					"name": "statusText",
+					"descr": "Etat affiché par le widget"
+				},
+				{
+					"name": "remaining",
+					"descr": "Temps restant"
+				},
+				{
+					"name": "duration",
+					"descr": "Durée totale"
+				}
+			],
+			"options": [
+				{
+					"id": "name",
+					"name": "Nom",
+					"required": true,
+					"category": "string"
+				},
+				{
+					"id": "nameDisplayed",
+					"name": "Nom d'affichage",
+					"description": "Nom affiché sur les pages de configuration. Si vide, alors le nom est utilisé.",
+					"category": "string"
+				},
+				{
+					"id": "subtitle",
+					"name": "Sous-titre",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "room",
+							"name": "Pièce"
+						},
+						{
+							"id": "elapsedTime",
+							"name": "Temps écoulé"
+						},
+						{
+							"id": "duration",
+							"name": "Durée totale"
+						}
+					],
+					"description": "Information supplémentaire affichée sur le widget"
+				},
+				{
+					"id": "remainingInfo",
+					"name": "Temps restant",
+					"required": true,
+					"category": "cmd",
+					"type": "info",
+					"description": "Temps restant, en secondes ou en minutes (voir Unité), ou au format hh:mm:ss",
+					"generic_type": "TIMER"
+				},
+				{
+					"id": "stateInfo",
+					"name": "Etat",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Etat du minuteur (En cours=1, En pause=0). Sans lui, un minuteur auquel il reste du temps est en cours",
+					"generic_type": "TIMER_STATE"
+				},
+				{
+					"id": "durationInfo",
+					"name": "Durée totale",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Durée programmée, dans la même unité que le temps restant"
+				},
+				{
+					"id": "setAction",
+					"name": "Démarrer",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "slider",
+					"value": "remainingInfo",
+					"description": "Curseur qui lance le minuteur pour la durée choisie",
+					"generic_type": "SET_TIMER"
+				},
+				{
+					"id": "pauseAction",
+					"name": "Mettre en pause",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"generic_type": "TIMER_PAUSE"
+				},
+				{
+					"id": "resumeAction",
+					"name": "Reprendre",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"generic_type": "TIMER_RESUME"
+				},
+				{
+					"id": "cancelAction",
+					"name": "Annuler",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"description": "Arrête le minuteur et le remet à zéro"
+				},
+				{
+					"id": "unit",
+					"name": "Unité",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "seconds",
+							"name": "Secondes"
+						},
+						{
+							"id": "minutes",
+							"name": "Minutes"
+						}
+					],
+					"description": "Unité des durées. Si vide, c'est celle des commandes, ou les secondes"
+				},
+				{
+					"id": "image",
+					"name": "Image",
+					"required": false,
+					"category": "img"
+				},
+				{
+					"id": "statusImages",
+					"name": "Images sous conditions",
+					"required": false,
+					"category": "ifImgs"
+				},
+				{
+					"id": "moreWidgets",
+					"name": "Widgets supplémentaires",
+					"category": "widgets",
+					"description": "Widgets supplémentaires affichés dans la vue détails"
+				},
+				{
+					"id": "display",
+					"name": "Affichage forcé",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "widget",
+							"name": "Carte"
+						},
+						{
+							"id": "miniWidget",
+							"name": "Vignette"
+						},
+						{
+							"id": "bigWidget",
+							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
+							"id": "detail",
+							"name": "Détail"
+						}
+					],
+					"description": "Affichage forcé du widget"
+				},
+				{
+					"id": "hideControlDevice",
+					"name": "Masquer l'appareil",
+					"category": "binary",
+					"description": "[Android 11+] Ne pas remonter ce widget dans les appareils contrôlés par Android"
+				},
+				{
+					"id": "allowOnUnlock",
+					"name": "Contrôle depuis l'écran de verrouillage",
+					"category": "binary",
+					"description": "[Android 13+] Autorise le contrôle de l'appareil depuis l'écran de verrouillage"
+				}
+			]
+		},
+		{
+			"type": "counter",
+			"name": "Compteur",
+			"img": "counter.webp",
+			"description": "Affiche un compteur, avec un objectif et des boutons pour ajouter, enlever ou remettre à zéro",
+			"variables": [
+				{
+					"name": "room",
+					"descr": "Pièce"
+				},
+				{
+					"name": "statusText",
+					"descr": "Etat affiché par le widget"
+				},
+				{
+					"name": "value",
+					"descr": "Valeur"
+				},
+				{
+					"name": "goal",
+					"descr": "Objectif"
+				}
+			],
+			"options": [
+				{
+					"id": "name",
+					"name": "Nom",
+					"required": true,
+					"category": "string"
+				},
+				{
+					"id": "nameDisplayed",
+					"name": "Nom d'affichage",
+					"description": "Nom affiché sur les pages de configuration. Si vide, alors le nom est utilisé.",
+					"category": "string"
+				},
+				{
+					"id": "subtitle",
+					"name": "Sous-titre",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "room",
+							"name": "Pièce"
+						},
+						{
+							"id": "elapsedTime",
+							"name": "Temps écoulé"
+						},
+						{
+							"id": "goal",
+							"name": "Objectif"
+						}
+					],
+					"description": "Information supplémentaire affichée sur le widget"
+				},
+				{
+					"id": "statusInfo",
+					"name": "Valeur",
+					"required": true,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Valeur du compteur"
+				},
+				{
+					"id": "plusAction",
+					"name": "Ajouter",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo"
+				},
+				{
+					"id": "minusAction",
+					"name": "Enlever",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo"
+				},
+				{
+					"id": "resetAction",
+					"name": "Remettre à zéro",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo"
+				},
+				{
+					"id": "goal",
+					"name": "Objectif",
+					"required": false,
+					"category": "string",
+					"description": "Valeur à atteindre (un nombre) : le widget montre alors la progression"
+				},
+				{
+					"id": "image",
+					"name": "Image",
+					"required": false,
+					"category": "img"
+				},
+				{
+					"id": "statusImages",
+					"name": "Images sous conditions",
+					"required": false,
+					"category": "ifImgs"
+				},
+				{
+					"id": "moreWidgets",
+					"name": "Widgets supplémentaires",
+					"category": "widgets",
+					"description": "Widgets supplémentaires affichés dans la vue détails"
+				},
+				{
+					"id": "display",
+					"name": "Affichage forcé",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "widget",
+							"name": "Carte"
+						},
+						{
+							"id": "miniWidget",
+							"name": "Vignette"
+						},
+						{
+							"id": "bigWidget",
+							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
+							"id": "detail",
+							"name": "Détail"
+						}
+					],
+					"description": "Affichage forcé du widget"
+				},
+				{
+					"id": "hideControlDevice",
+					"name": "Masquer l'appareil",
+					"category": "binary",
+					"description": "[Android 11+] Ne pas remonter ce widget dans les appareils contrôlés par Android"
+				},
+				{
+					"id": "allowOnUnlock",
+					"name": "Contrôle depuis l'écran de verrouillage",
+					"category": "binary",
+					"description": "[Android 13+] Autorise le contrôle de l'appareil depuis l'écran de verrouillage"
+				}
+			]
+		},
+		{
+			"type": "tv-remote",
+			"name": "Télécommande",
+			"img": "tvRemote.webp",
+			"description": "Télécommande d'un téléviseur ou d'un boîtier : navigation, volume, chaînes, lecture et sources",
+			"variables": [
+				{
+					"name": "room",
+					"descr": "Pièce"
+				},
+				{
+					"name": "statusText",
+					"descr": "Etat affiché par le widget"
+				},
+				{
+					"name": "app",
+					"descr": "Application ou source en cours"
+				},
+				{
+					"name": "channel",
+					"descr": "Chaîne"
+				}
+			],
+			"options": [
+				{
+					"id": "name",
+					"name": "Nom",
+					"required": true,
+					"category": "string"
+				},
+				{
+					"id": "nameDisplayed",
+					"name": "Nom d'affichage",
+					"description": "Nom affiché sur les pages de configuration. Si vide, alors le nom est utilisé.",
+					"category": "string"
+				},
+				{
+					"id": "subtitle",
+					"name": "Sous-titre",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "room",
+							"name": "Pièce"
+						},
+						{
+							"id": "elapsedTime",
+							"name": "Temps écoulé"
+						},
+						{
+							"id": "app",
+							"name": "Application ou source"
+						},
+						{
+							"id": "channel",
+							"name": "Chaîne"
+						}
+					],
+					"description": "Information supplémentaire affichée sur le widget"
+				},
+				{
+					"id": "statusInfo",
+					"name": "Etat",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Etat de l'appareil (Allumé=1, Eteint=0)"
+				},
+				{
+					"id": "onAction",
+					"name": "Allumer",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo"
+				},
+				{
+					"id": "offAction",
+					"name": "Eteindre",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo"
+				},
+				{
+					"id": "toggleAction",
+					"name": "Marche / arrêt",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo",
+					"description": "Une seule touche pour allumer et éteindre"
+				},
+				{
+					"id": "upAction",
+					"name": "Haut",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other"
+				},
+				{
+					"id": "downAction",
+					"name": "Bas",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other"
+				},
+				{
+					"id": "leftAction",
+					"name": "Gauche",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other"
+				},
+				{
+					"id": "rightAction",
+					"name": "Droite",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other"
+				},
+				{
+					"id": "okAction",
+					"name": "OK",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other"
+				},
+				{
+					"id": "backAction",
+					"name": "Retour",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other"
+				},
+				{
+					"id": "homeAction",
+					"name": "Accueil",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other"
+				},
+				{
+					"id": "menuAction",
+					"name": "Menu",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other"
+				},
+				{
+					"id": "volumeUpAction",
+					"name": "Volume +",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other"
+				},
+				{
+					"id": "volumeDownAction",
+					"name": "Volume -",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other"
+				},
+				{
+					"id": "muteAction",
+					"name": "Muet",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other"
+				},
+				{
+					"id": "muteInfo",
+					"name": "Info Muet",
+					"required": false,
+					"category": "cmd",
+					"type": "info"
+				},
+				{
+					"id": "channelUpAction",
+					"name": "Chaîne suivante",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other"
+				},
+				{
+					"id": "channelDownAction",
+					"name": "Chaîne précédente",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other"
+				},
+				{
+					"id": "channelAction",
+					"name": "Numéro de chaîne",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "slider",
+					"description": "Curseur qui change de chaîne : le widget affiche un clavier numérique"
+				},
+				{
+					"id": "channelInfo",
+					"name": "Info Chaîne",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Chaîne en cours"
+				},
+				{
+					"id": "rewindAction",
+					"name": "Retour rapide",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other"
+				},
+				{
+					"id": "playAction",
+					"name": "Lecture",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other"
+				},
+				{
+					"id": "pauseAction",
+					"name": "Pause",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other"
+				},
+				{
+					"id": "stopAction",
+					"name": "Stop",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other"
+				},
+				{
+					"id": "forwardAction",
+					"name": "Avance rapide",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other"
+				},
+				{
+					"id": "appInfo",
+					"name": "Application ou source",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Application ou source en cours"
+				},
+				{
+					"id": "actions",
+					"name": "Sources et raccourcis",
+					"required": false,
+					"category": "cmdList",
+					"description": "Liste d'actions : applications, sources HDMI, chaînes favorites...",
+					"options": {
+						"type": "action",
+						"subtype": "other",
+						"hasIcon": false,
+						"hasImage": true,
+						"hasName": true
+					}
+				},
+				{
+					"id": "image",
+					"name": "Image",
+					"required": false,
+					"category": "img"
+				},
+				{
+					"id": "statusImages",
+					"name": "Images sous conditions",
+					"required": false,
+					"category": "ifImgs"
+				},
+				{
+					"id": "moreWidgets",
+					"name": "Widgets supplémentaires",
+					"category": "widgets",
+					"description": "Widgets supplémentaires affichés dans la vue détails"
+				},
+				{
+					"id": "display",
+					"name": "Affichage forcé",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "widget",
+							"name": "Carte"
+						},
+						{
+							"id": "miniWidget",
+							"name": "Vignette"
+						},
+						{
+							"id": "bigWidget",
+							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
+							"id": "detail",
+							"name": "Détail"
+						}
+					],
+					"description": "Affichage forcé du widget"
+				},
+				{
+					"id": "hideControlDevice",
+					"name": "Masquer l'appareil",
+					"category": "binary",
+					"description": "[Android 11+] Ne pas remonter ce widget dans les appareils contrôlés par Android"
+				},
+				{
+					"id": "allowOnUnlock",
+					"name": "Contrôle depuis l'écran de verrouillage",
+					"category": "binary",
+					"description": "[Android 13+] Autorise le contrôle de l'appareil depuis l'écran de verrouillage"
+				}
+			]
+		},
+		{
 			"type": "siren",
 			"name": "Sirène",
 			"img": "alarm_grey.webp",

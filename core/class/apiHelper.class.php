@@ -1224,9 +1224,10 @@ class apiHelper {
               array_push($return, $value['id']);
             }
           }
-          if ($item == 'moreInfos') {
+          // moreInfos: extra infos; persons: people of the presence widget (list of info commands)
+          if ($item == 'moreInfos' || $item == 'persons') {
             foreach ($value as $i => $info) {
-              array_push($return, $info['id']);
+              if (isset($info['id'])) array_push($return, $info['id']);
             }
           }
         }
@@ -2717,7 +2718,7 @@ class apiHelper {
               }
             }
           }
-          if ($item == 'moreInfos') {
+          if ($item == 'moreInfos' || $item == 'persons') {
             foreach ($value as $i => $info) {
               if (self::hasHistoricFunction($info['id'], $name) || self::hasHistoricFunction($info['id'], $subtitle)) {
                 $cmd = cmd::byId($info['id']);

@@ -828,9 +828,10 @@ class JeedomConnectWidget extends config {
 						}
 					}
 				} elseif ($option['category'] == "cmdList") {
-					if (array_key_exists('actions', $widget)) {
-						foreach ($widget['actions'] as $action) {
-							$cmdWidgetId = $action['id'] ?: null;
+					// actions, modes, persons...
+					if (is_array($widget[$option['id']] ?? null)) {
+						foreach ($widget[$option['id']] as $action) {
+							$cmdWidgetId = ($action['id'] ?? null) ?: null;
 							$cmdStatus = self::isCmd($cmdWidgetId, $widget['id']);
 							if ($cmdStatus == -1 && !in_array($widget['id'], $cmdArrayError)) {
 								$cmdArrayError[] = $widget['id'];

@@ -382,6 +382,42 @@ class JeedomConnectDeviceControl {
                 $device['icon'] = 'ic_fluent_calendar_ltr_24_regular';
                 break;
 
+            case 'air-quality':
+            case 'fan':
+            case 'water-heater':
+            case 'humidifier':
+            case 'valve':
+            case 'presence':
+            case 'timer':
+            case 'counter':
+            case 'tv-remote':
+                $state = JeedomConnectUtils::getDeviceState($widget, $cmdData);
+                $device['status'] = $state['status'];
+                $device['statusText'] = $state['statusText'];
+                $types = array(
+                    'fan' => 'TYPE_FAN', 'water-heater' => 'TYPE_WATER_HEATER', 'valve' => 'TYPE_VALVE', 'tv-remote' => 'TYPE_TV',
+                    'humidifier' => ($widget['kind'] ?? '') == 'dehumidifier' ? 'TYPE_DEHUMIDIFIER' : 'TYPE_HUMIDIFIER'
+                );
+                $icons = array(
+                    'air-quality' => 'leaf_two', 'fan' => 'weather_squalls', 'water-heater' => 'water', 'humidifier' => 'drop', 'valve' => 'water',
+                    'presence' => 'people', 'timer' => 'timer', 'counter' => 'number_symbol', 'tv-remote' => 'tv'
+                );
+                $deviceType = $types[$widgetType] ?? $deviceType;
+                $device['icon'] = 'ic_fluent_' . $icons[$widgetType] . '_24_regular';
+                // on / off (open / close) only: speeds, setpoints and modes stay in the app
+                if (key_exists($widgetType, $types)) {
+                    $toggle = $widgetType == 'tv-remote' ? ($widget['toggleAction'] ?? null) : null;
+                    $on = JeedomConnectUtils::getActionCmd($widget[$widgetType == 'valve' ? 'openAction' : 'onAction'] ?? $toggle);
+                    $off = JeedomConnectUtils::getActionCmd($widget[$widgetType == 'valve' ? 'closeAction' : 'offAction'] ?? $toggle);
+                    // state unknown: a tap wouldn't say what it does
+                    if ($on !== null && $off !== null && ($cmdData === null || $state['status'] !== null)) {
+                        $controlTemplate = "TYPE_TOGGLE";
+                        $device['onAction'] = $on;
+                        $device['offAction'] = $off;
+                    }
+                }
+                break;
+
             case 'temperature':
                 $deviceType = "TYPE_THERMOSTAT";
                 $device['statusText'] = $cmdData[$widget['statusInfo']['id']] . ($widget['statusInfo']['unit'] ?? "");

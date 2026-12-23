@@ -1010,7 +1010,12 @@ function refreshWidgetOption() {
 }
 
 function saveCmdList() {
+    var isInfoList = $("#cmdList-option").data('cmd-options')?.type == 'info';
     cmdCat.forEach(item => {
+        // a name typed isn't lost when another command is added, moved or removed
+        if (isInfoList) {
+            item['name'] = $('.jcCmdListOptions[data-id="custom-name-' + item.id + '"][data-index="' + item.index + '"]').val() || item.name;
+        }
         item.image = htmlToIcon($('.jcCmdListOptions[data-id="icon-' + item.id + '"][data-index="' + item.index + '"]').children().first());
         item['confirm'] = $('.jcCmdListOptions[data-id="confirm-' + item.id + '"][data-index="' + item.index + '"]').is(':checked') || undefined;
 
@@ -1049,7 +1054,8 @@ function addCmdOption(optionsJson) {
     jeedom.cmd.getSelectModal({ cmd: cmd }, function (result) {
         var name = result.human.replace(/#/g, '');
         name = name.split('[');
-        name = name[name.length - 1].replace(/]/g, '');
+        // list of infos (people...): the equipment says more than its command ("Présence")
+        name = name[name.length - (options.type == 'info' && name.length > 2 ? 2 : 1)].replace(/]/g, '');
         var maxIndex = getMaxIndex(cmdCat);
         cmdCat.push({ id: result.cmd.id, name: name, index: maxIndex + 1, subtype: result.cmd.subType });
         refreshCmdListOption(optionsJson);
@@ -1584,6 +1590,9 @@ $(".widgetMenu .saveWidget").click(function () {
                     if (option.options.hasImage | option.options.hasIcon) {
                         item.image = htmlToIcon($('.jcCmdListOptions[data-id="icon-' + item.id + '"][data-index="' + item.index + '"]').children().first());
                         if (item.image == {}) { delete item.image; }
+                    }
+                    if (option.options.type == 'info') {
+                        item['name'] = $('.jcCmdListOptions[data-id="custom-name-' + item.id + '"][data-index="' + item.index + '"]').val() || "";
                     }
                     if (option.options.type == 'action') {
                         item['confirm'] = $('.jcCmdListOptions[data-id="confirm-' + item.id + '"][data-index="' + item.index + '"]').is(':checked') || undefined;
