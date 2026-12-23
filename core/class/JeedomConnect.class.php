@@ -1252,9 +1252,10 @@ class JeedomConnect extends eqLogic {
 	 * widgets of the groups that are not placed themselves
 	 * @param array $widgets layout entries {id, widgetId, parentId, index}
 	 * @param array|string $customData custom data of the layout (moreWidgets)
+	 * @param int|null $clockWidgetId weather widget of the header clock, added when it is in no menu
 	 * @return array
 	 */
-	private static function enrichWidgetEntries($widgets, $customData) {
+	private static function enrichWidgetEntries($widgets, $customData, $clockWidgetId = null) {
 		$roomIdList = array();
 		$widgetList = array();
 		$widgetIdInGroup = array();
@@ -1320,6 +1321,9 @@ class JeedomConnect extends eqLogic {
 			}
 		}
 
+		// far above the ids of the layout entries, and still a 32 bits integer
+		if (!empty($clockWidgetId)) array_push($widgetIdInGroup, array('id' => $clockWidgetId, 'parentId' => 19999));
+
 		while (count($widgetIdInGroup) > 0) {
 			$moreWidget = array();
 			// remove duplicate id
@@ -1379,6 +1383,34 @@ class JeedomConnect extends eqLogic {
 		return $widgets;
 	}
 
+	/** weather of the header clock: key read by the apps older than the widget choice => option of the weather widget */
+	public static $_clockWeatherKeys = array(
+		'condition' => 'statusInfo', 'condition_id' => 'conditionIdInfo', 'temperature' => 'tempInfo',
+		'temperature_min' => 'tempMinInfo', 'temperature_max' => 'tempMaxInfo', 'sunrise' => 'sunriseInfo', 'sunset' => 'sunsetInfo'
+	);
+
+	/**
+	 * Weather of the header clock as sent to the app: the chosen weather widget, with its commands
+	 * under the keys of the older apps. A configuration made before that choice (equipment of the
+	 * weather plugin, no widgetId) is sent unchanged.
+	 * @param array $weather
+	 * @param array $widgets enriched widgets of the layout
+	 * @return array
+	 */
+	private static function getClockWeather($weather, $widgets) {
+		if (empty($weather['widgetId'])) return $weather;
+		foreach ($widgets as $widget) {
+			if (($widget['id'] ?? null) != $weather['widgetId'] || ($widget['type'] ?? '') != 'weather') continue;
+			$result = array('widgetId' => intval($weather['widgetId']));
+			foreach (self::$_clockWeatherKeys as $key => $option) {
+				if (!empty($widget[$option]['id'])) $result[$key] = $widget[$option]['id'];
+			}
+			return $result;
+		}
+		// removed since
+		return array();
+	}
+
 	/** a layout read from its file, with its widget list */
 	public static function isValidConfig($config) {
 		return is_array($config) && is_array($config['payload']['widgets'] ?? null);
@@ -1411,7 +1443,9 @@ class JeedomConnect extends eqLogic {
 		}
 
 		$customData = $this->getCustomWidget();
-		$jsonConfig['payload']['widgets'] = self::enrichWidgetEntries($jsonConfig['payload']['widgets'], $customData);
+		$weather = $jsonConfig['payload']['weather'] ?? array();
+		$jsonConfig['payload']['widgets'] = self::enrichWidgetEntries($jsonConfig['payload']['widgets'], $customData, $weather['widgetId'] ?? null);
+		$jsonConfig['payload']['weather'] = self::getClockWeather($weather, $jsonConfig['payload']['widgets']);
 
 
 		//add equipement password
@@ -2866,6 +2900,12 @@ class JeedomConnect extends eqLogic {
 					unset($conf['payload']['widgets'][$key]);
 					$remove = true;
 				}
+			}
+
+			// weather of the header clock: the widget may be in no menu
+			if (in_array($conf['payload']['weather']['widgetId'] ?? null, $idToRemoveList)) {
+				$conf['payload']['weather'] = new stdClass();
+				$remove = true;
 			}
 
 			if ($remove) {

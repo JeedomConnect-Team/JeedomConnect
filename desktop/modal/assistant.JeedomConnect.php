@@ -437,16 +437,18 @@ foreach ($summaryConfig as $index => $summary) {
           <h3>Météo</h3>
 
           <div class="input-group " style="width: 90%">
-            Equipement
-            <input class="roundedLeft" style="margin-left:5px; width:400px" id="weather-input" value="" disabled>
-            <a class="btn btn-default listEquipementInfo" tooltip="Sélectionner un équipement" onclick="getWeatherEq();"><i class="fas fa-list-alt"></i></a>
-            <i class="mdi mdi-minus-circle" style="color:rgb(185, 58, 62);font-size:24px;" aria-hidden="true" onclick="removeWeatherEq();"></i>
+            Widget météo
+            <select id="weather-select" style="margin-left:5px; width:400px" onchange="setClockWeather(this.value)"></select>
+          </div>
+          <div id="weather-none" class="alert alert-warning" style="display:none; width: 90%; margin-top: 10px;">
+            Vous n'avez pas encore de widget Météo : créez-en un sur la page du plugin (Ajouter un widget → Météo, puis « Création automatique » pour le remplir depuis votre équipement météo).
           </div>
 
         </div>
         <div class="rightContent">
           <div class="alert alert-info">
-            Vous pouvez ici configurer la météo. Seul le plugin officiel Weather est compatible.
+            Choisissez le widget Météo affiché avec l'horloge de la barre du haut de l'application. Il n'a pas besoin d'être placé dans un menu.
+            Ce choix se fait aussi dans l'application : Préférences → Barre du haut.
           </div>
         </div>
       </div>

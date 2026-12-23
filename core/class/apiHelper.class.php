@@ -517,6 +517,11 @@ class apiHelper {
           return null;
           break;
 
+        case 'SET_CLOCK_WEATHER':
+          self::setClockWeather($eqLogic, $param['widgetId'] ?? null);
+          return null;
+          break;
+
         case 'SET_APP_CONFIG':
           $result = self::setAppConfig($apiKey, $param['name'], $param['config']);
           return $result;
@@ -1292,16 +1297,9 @@ class apiHelper {
     }
     //**-------- END CHECK CONDITIONS -------*/
 
-    if (array_key_exists('weather', $config['payload']) && count($config['payload']['weather']) > 0) {
-      $return = array_merge($return, array(
-        $config['payload']['weather']['condition'],
-        $config['payload']['weather']['condition_id'],
-        $config['payload']['weather']['sunrise'],
-        $config['payload']['weather']['sunset'],
-        $config['payload']['weather']['temperature'],
-        $config['payload']['weather']['temperature_min'],
-        $config['payload']['weather']['temperature_max']
-      ));
+    // weather of the header clock (JeedomConnect::getClockWeather)
+    foreach (array_keys(JeedomConnect::$_clockWeatherKeys) as $key) {
+      if (!empty($config['payload']['weather'][$key])) array_push($return, $config['payload']['weather'][$key]);
     }
 
     foreach ($config['payload']['customData']['widgets'] as $widgetId => $widget) {
@@ -2627,6 +2625,26 @@ class apiHelper {
   private static function setBackgrounds($eqLogic, $backgrounds) {
     $curConfig = self::readConfig($eqLogic);
     $curConfig['payload']['background'] = $backgrounds;
+
+    $eqLogic->saveConfig($curConfig);
+    $eqLogic->generateNewConfigVersion();
+  }
+
+  /**
+   * Weather widget shown by the clock of the app's header bar
+   *
+   * @param JeedomConnect $eqLogic
+   * @param int|null $widgetId null = no weather
+   */
+  private static function setClockWeather($eqLogic, $widgetId) {
+    $weather = new stdClass();
+    if (!empty($widgetId)) {
+      $widget = JeedomConnectWidget::getWidgets($widgetId)[0]['widgetJC'] ?? null;
+      if (($widget['type'] ?? '') != 'weather') throw new Exception(__('Ce widget n\'est pas un widget Météo', __FILE__));
+      $weather = array('widgetId' => intval($widgetId));
+    }
+    $curConfig = self::readConfig($eqLogic);
+    $curConfig['payload']['weather'] = $weather;
 
     $eqLogic->saveConfig($curConfig);
     $eqLogic->generateNewConfigVersion();
