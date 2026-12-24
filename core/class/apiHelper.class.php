@@ -3271,6 +3271,7 @@ class apiHelper {
                 $item = array();
                 $item['test'] = $result['test'];
                 $item['advice'] = $result['advice'];
+                $item['state'] = (bool) $result['state'];
 
                 if (!$result['state']) {
                   $asNok += 1;
