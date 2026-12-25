@@ -382,6 +382,12 @@ class JeedomConnectDeviceControl {
                 $device['icon'] = 'ic_fluent_calendar_ltr_24_regular';
                 break;
 
+            case 'calendar':
+                // the event in progress or the next one
+                $device['statusText'] = JeedomConnectCalendar::getNextText($widget);
+                $device['icon'] = 'ic_fluent_calendar_ltr_24_regular';
+                break;
+
             case 'air-quality':
             case 'fan':
             case 'water-heater':

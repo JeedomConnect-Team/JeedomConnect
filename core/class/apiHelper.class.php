@@ -669,6 +669,16 @@ class apiHelper {
           return JeedomConnectUtils::addTypeInPayload($result, 'SET_TIMELINE_EVENTS');
           break;
 
+        case 'GET_CALENDARS':
+          $result = array('available' => JeedomConnectCalendar::isAvailable(), 'calendars' => JeedomConnectCalendar::getCalendars());
+          return JeedomConnectUtils::addTypeInPayload($result, 'SET_CALENDARS');
+          break;
+
+        case 'GET_CALENDAR_EVENTS':
+          $result = JeedomConnectCalendar::getEvents($param['calendars'] ?? array(), $param['start'] ?? '', $param['end'] ?? '', $param['rev'] ?? null);
+          return JeedomConnectUtils::addTypeInPayload($result, 'SET_CALENDAR_EVENTS');
+          break;
+
         case 'GET_JEEDOM_MESSAGES':
           $result = JeedomConnectUtils::getJeedomMessages($param['plugin'] ?? '');
           return JeedomConnectUtils::addTypeInPayload($result, 'SET_JEEDOM_MESSAGES');
@@ -1229,8 +1239,8 @@ class apiHelper {
               array_push($return, $value['id']);
             }
           }
-          // moreInfos: extra infos; persons: people of the presence widget (list of info commands)
-          if ($item == 'moreInfos' || $item == 'persons') {
+          // moreInfos: extra infos; persons, calendars: lists of info commands (presence, calendar widgets)
+          if (in_array($item, array('moreInfos', 'persons', 'calendars'))) {
             foreach ($value as $i => $info) {
               if (isset($info['id'])) array_push($return, $info['id']);
             }
@@ -2736,7 +2746,7 @@ class apiHelper {
               }
             }
           }
-          if ($item == 'moreInfos' || $item == 'persons') {
+          if (in_array($item, array('moreInfos', 'persons', 'calendars'))) {
             foreach ($value as $i => $info) {
               if (self::hasHistoricFunction($info['id'], $name) || self::hasHistoricFunction($info['id'], $subtitle)) {
                 $cmd = cmd::byId($info['id']);

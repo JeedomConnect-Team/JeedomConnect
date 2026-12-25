@@ -1016,6 +1016,7 @@ function saveCmdList() {
         if (isInfoList) {
             item['name'] = $('.jcCmdListOptions[data-id="custom-name-' + item.id + '"][data-index="' + item.index + '"]').val() || item.name;
         }
+        if ($("#cmdList-option").data('cmd-options')?.hasColor) item['color'] = getCmdListColor(item);
         item.image = htmlToIcon($('.jcCmdListOptions[data-id="icon-' + item.id + '"][data-index="' + item.index + '"]').children().first());
         item['confirm'] = $('.jcCmdListOptions[data-id="confirm-' + item.id + '"][data-index="' + item.index + '"]').is(':checked') || undefined;
 
@@ -1041,9 +1042,53 @@ function saveCmdList() {
 }
 
 
+/** color of an item of a list (calendars), undefined when none is chosen */
+function getCmdListColor(item) {
+    var color = ($('.jcCmdListOptions[data-id="item-color-' + item.id + '"][data-index="' + item.index + '"]').val() || '').trim();
+    return /^#[0-9a-f]{6}$/i.test(color) ? color : undefined;
+}
+
+/** calendar widget: choice among the calendars of the Agenda plugin rather than among every command */
+function addCalendarOption(optionsJson) {
+    $.post({
+        url: "plugins/JeedomConnect/core/ajax/jeedomConnect.ajax.php",
+        data: { action: 'getCalendars' },
+        cache: false,
+        dataType: 'json',
+        success: function (data) {
+            if (data.state != 'ok') {
+                $('#widget-alert').showAlert({ message: data.result, level: 'danger' });
+                return;
+            }
+            var choices = data.result.calendars.filter(c => !cmdCat.some(i => i.id == c.id));
+            if (choices.length == 0) {
+                var message = !data.result.available ? "Le plugin Agenda n'est pas installé ou pas actif"
+                    : data.result.calendars.length == 0 ? "Aucun agenda actif dans le plugin Agenda" : "Tous les agendas sont déjà dans la liste";
+                $('#widget-alert').showAlert({ message: message, level: 'warning' });
+                return;
+            }
+            var label = c => $('<div>').text(c.room ? c.name + ' (' + c.room + ')' : c.name).html();
+            getSimpleModal({
+                title: "Choisir des agendas",
+                fields: [{ title: "Agendas", type: "checkboxes", choices: choices.map(c => ({ id: c.id, name: ' ' + label(c) })) }]
+            }, function (result) {
+                result.checkboxes.forEach(id => {
+                    var calendar = choices.find(c => c.id == id);
+                    cmdCat.push({ id: calendar.id, name: calendar.name, index: getMaxIndex(cmdCat) + 1, subtype: 'string' });
+                });
+                refreshCmdListOption(optionsJson);
+            });
+        }
+    });
+}
+
 function addCmdOption(optionsJson) {
     saveCmdList();
     var options = JSON.parse(optionsJson);
+    if (options.source == 'calendar') {
+        addCalendarOption(optionsJson);
+        return;
+    }
     var cmd = {};
     if (options.type) {
         cmd = { type: options.type }
@@ -1591,6 +1636,7 @@ $(".widgetMenu .saveWidget").click(function () {
                         item.image = htmlToIcon($('.jcCmdListOptions[data-id="icon-' + item.id + '"][data-index="' + item.index + '"]').children().first());
                         if (item.image == {}) { delete item.image; }
                     }
+                    if (option.options.hasColor) item['color'] = getCmdListColor(item);
                     if (option.options.type == 'info') {
                         item['name'] = $('.jcCmdListOptions[data-id="custom-name-' + item.id + '"][data-index="' + item.index + '"]').val() || "";
                     }

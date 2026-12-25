@@ -975,6 +975,10 @@ try {
 		ajax::success($result);
 	}
 
+	if (init('action') == 'getCalendars') {
+		ajax::success(array('available' => JeedomConnectCalendar::isAvailable(), 'calendars' => JeedomConnectCalendar::getCalendars()));
+	}
+
 	if (init('action') == 'getCmd') {
 		$id = init('id');
 		if ($id == '') throw new Exception("id est obligatoire");

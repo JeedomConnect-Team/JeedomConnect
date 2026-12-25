@@ -1233,6 +1233,10 @@ class JeedomConnectUtils {
                 $cmdIds = is_array($widget['persons'] ?? null) ? array_column($widget['persons'], 'id') : array();
                 break;
 
+            case 'calendar':
+                $cmdIds = is_array($widget['calendars'] ?? null) ? array_column($widget['calendars'], 'id') : array();
+                break;
+
             case 'timer':
                 $cmdIds = array($widget['remainingInfo']['id'] ?? null, $widget['stateInfo']['id'] ?? null);
                 break;
@@ -1689,7 +1693,7 @@ class JeedomConnectUtils {
 
     /** widget types an app may not know yet: it lists those it knows at each connection (CONNECT widgetTypes) */
     public static $_newWidgetTypes = array('lock', 'garage', 'siren', 'weather', 'energy', 'tempo',
-        'air-quality', 'fan', 'water-heater', 'humidifier', 'valve', 'presence', 'timer', 'counter', 'tv-remote');
+        'air-quality', 'fan', 'water-heater', 'humidifier', 'valve', 'presence', 'timer', 'counter', 'tv-remote', 'calendar');
 
     /**
      * Config sent to a phone whose app is older than some widget types: those widgets are sent as the
@@ -1782,6 +1786,13 @@ class JeedomConnectUtils {
                 $person = $widget['persons'][0] ?? null;
                 $widget['type'] = 'generic-info-string';
                 $widget['statusInfo'] = is_array($person) ? array('id' => $person['id'], 'type' => 'info', 'subType' => 'string') : null;
+                break;
+            case 'calendar':
+                // the events in progress of the first calendar
+                $calendar = $widget['calendars'][0] ?? null;
+                $widget['type'] = 'generic-info-string';
+                $widget['statusInfo'] = is_array($calendar) ? array('id' => $calendar['id'], 'type' => 'info', 'subType' => 'string') : null;
+                if (($widget['subtitle'] ?? '') == 'inProgress') $widget['subtitle'] = '';
                 break;
             case 'timer':
                 $widget['type'] = 'generic-info-string';

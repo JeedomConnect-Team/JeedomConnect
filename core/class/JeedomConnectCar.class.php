@@ -208,7 +208,7 @@ class JeedomConnectCar {
     private static function getCarInfoCmdIds($widget) {
         $ids = array();
         // only what their tile says, not the forecast, the energies of the day, the days left, the volume of a TV...
-        if (in_array($widget['type'] ?? '', array_merge(array('weather', 'energy', 'tempo'), JeedomConnectUtils::$_deviceTypes))) return JeedomConnectUtils::getInfosCmdIds($widget);
+        if (in_array($widget['type'] ?? '', array_merge(array('weather', 'energy', 'tempo', 'calendar'), JeedomConnectUtils::$_deviceTypes))) return JeedomConnectUtils::getInfosCmdIds($widget);
         foreach ($widget as $key => $value) {
             if (substr($key, -4) === 'Info' && is_array($value) && !empty($value['id'])) $ids[] = strval($value['id']);
         }
@@ -457,7 +457,7 @@ class JeedomConnectCar {
         'security' => array('Sécurité', array('lock', 'alarm', 'siren', 'pir', 'group-alarm', 'group-pir', 'presence')),
         'climate' => array('Climat', array('thermostat', 'air-con', 'weather', 'temperature', 'humidity', 'air-quality', 'fan', 'water-heater', 'humidifier')),
         'scenarios' => array('Actions', array('scenario', 'generic-action-other', 'component:button')),
-        'sensors' => array('Capteurs', array('generic-info-binary', 'generic-info-numeric', 'generic-info-string', 'power', 'energy', 'tempo', 'brightness', 'timer', 'counter',
+        'sensors' => array('Capteurs', array('generic-info-binary', 'generic-info-numeric', 'generic-info-string', 'power', 'energy', 'tempo', 'calendar', 'brightness', 'timer', 'counter',
             'component:text', 'component:gauge')),
     );
 
