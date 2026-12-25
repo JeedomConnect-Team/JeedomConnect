@@ -397,24 +397,28 @@ class JeedomConnectDeviceControl {
             case 'timer':
             case 'counter':
             case 'tv-remote':
+            case 'robot':
                 $state = JeedomConnectUtils::getDeviceState($widget, $cmdData);
                 $device['status'] = $state['status'];
                 $device['statusText'] = $state['statusText'];
                 $types = array(
                     'fan' => 'TYPE_FAN', 'water-heater' => 'TYPE_WATER_HEATER', 'valve' => 'TYPE_VALVE', 'tv-remote' => 'TYPE_TV',
+                    'robot' => ($widget['kind'] ?? '') == 'mower' ? 'TYPE_MOWER' : 'TYPE_VACUUM',
                     'humidifier' => ($widget['kind'] ?? '') == 'dehumidifier' ? 'TYPE_DEHUMIDIFIER' : 'TYPE_HUMIDIFIER'
                 );
                 $icons = array(
                     'air-quality' => 'leaf_two', 'fan' => 'weather_squalls', 'water-heater' => 'water', 'humidifier' => 'drop', 'valve' => 'water',
-                    'presence' => 'people', 'timer' => 'timer', 'counter' => 'number_symbol', 'tv-remote' => 'tv'
+                    'presence' => 'people', 'timer' => 'timer', 'counter' => 'number_symbol', 'tv-remote' => 'tv', 'robot' => 'bot'
                 );
                 $deviceType = $types[$widgetType] ?? $deviceType;
                 $device['icon'] = 'ic_fluent_' . $icons[$widgetType] . '_24_regular';
                 // on / off (open / close) only: speeds, setpoints and modes stay in the app
                 if (key_exists($widgetType, $types)) {
                     $toggle = $widgetType == 'tv-remote' ? ($widget['toggleAction'] ?? null) : null;
-                    $on = JeedomConnectUtils::getActionCmd($widget[$widgetType == 'valve' ? 'openAction' : 'onAction'] ?? $toggle);
-                    $off = JeedomConnectUtils::getActionCmd($widget[$widgetType == 'valve' ? 'closeAction' : 'offAction'] ?? $toggle);
+                    // robot: starts, else back to its base (without it: stops or pauses)
+                    $on = JeedomConnectUtils::getActionCmd($widget[array('valve' => 'openAction', 'robot' => 'startAction')[$widgetType] ?? 'onAction'] ?? $toggle);
+                    $off = JeedomConnectUtils::getActionCmd($widgetType == 'robot' ? ($widget['dockAction'] ?? ($widget['stopAction'] ?? ($widget['pauseAction'] ?? null)))
+                        : ($widget[$widgetType == 'valve' ? 'closeAction' : 'offAction'] ?? $toggle));
                     // state unknown: a tap wouldn't say what it does
                     if ($on !== null && $off !== null && ($cmdData === null || $state['status'] !== null)) {
                         $controlTemplate = "TYPE_TOGGLE";

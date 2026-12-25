@@ -451,7 +451,7 @@ class JeedomConnectCar {
 
     private static $_typeGroups = array(
         'lights' => array('Lumières', array('single-light-switch', 'single-light-dim', 'single-light-color', 'group-light')),
-        'switches' => array('Switch', array('plug', 'generic-switch', 'group-plug', 'valve', 'tv-remote', 'component:switch')),
+        'switches' => array('Switch', array('plug', 'generic-switch', 'group-plug', 'valve', 'tv-remote', 'robot', 'component:switch')),
         'covers' => array('Volets', array('shutter', 'group-shutter')),
         'openings' => array('Ouvertures', array('frontgate', 'garage', 'door', 'window', 'group-door', 'group-window')),
         'security' => array('Sécurité', array('lock', 'alarm', 'siren', 'pir', 'group-alarm', 'group-pir', 'presence')),

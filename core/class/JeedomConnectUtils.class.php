@@ -1241,6 +1241,11 @@ class JeedomConnectUtils {
                 $cmdIds = array($widget['remainingInfo']['id'] ?? null, $widget['stateInfo']['id'] ?? null);
                 break;
 
+            case 'robot':
+                $cmdIds = array();
+                foreach (array('statusInfo', 'dockInfo', 'chargingInfo', 'errorInfo', 'batteryInfo') as $key) $cmdIds[] = $widget[$key]['id'] ?? null;
+                break;
+
             case 'tv-remote':
                 $cmdIds = array($widget['statusInfo']['id'] ?? null, $widget['appInfo']['id'] ?? null, $widget['channelInfo']['id'] ?? null);
                 break;
@@ -1457,10 +1462,10 @@ class JeedomConnectUtils {
     }
 
     /** types described by getDeviceState */
-    public static $_deviceTypes = array('air-quality', 'fan', 'water-heater', 'humidifier', 'valve', 'presence', 'timer', 'counter', 'tv-remote');
+    public static $_deviceTypes = array('air-quality', 'fan', 'water-heater', 'humidifier', 'valve', 'presence', 'timer', 'counter', 'tv-remote', 'robot');
 
     /**
-     * State of the widget types of entities/devices.ts and entities/air.ts in the app, in words, for the
+     * State of the widget types of entities/devices.ts, entities/air.ts and entities/robot.ts in the app, in words, for the
      * car and the Device Controls. Same rules as the app: keep both in sync.
      *
      * @param array $widget
@@ -1625,8 +1630,104 @@ class JeedomConnectUtils {
                 $channel = $value('channelInfo');
                 return array('status' => $status($on), 'statusText' => $on === false ? 'Eteint'
                     : ($join($value('appInfo'), $channel === '' ? '' : 'Chaîne ' . $channel) ?: ($on ? 'Allumé' : '')));
+
+            case 'robot':
+                $res = $value('statusInfo');
+                $binary = ($widget['statusInfo']['subType'] ?? '') == 'binary'
+                    || (($widget['statusInfo']['subType'] ?? '') == 'numeric' && floatval($widget['statusInfo']['maxValue'] ?? 0) == 1);
+                $mower = ($widget['kind'] ?? '') == 'mower';
+                list($activity, $detail) = self::getRobotActivity($res, $mower, $binary);
+                $docked = $running($value('dockInfo'));
+                $charging = $running($value('chargingInfo'));
+                if ($activity === null || $activity == 'idle') {
+                    if ($docked === true || $charging === true) $activity = 'docked';
+                    else if ($activity === null && $detail == '' && $docked === false) $activity = 'away';
+                }
+                $error = self::getRobotError($value('errorInfo'), ($widget['errorInfo']['subType'] ?? '') == 'binary');
+                if ($error !== null && ($activity === null || $activity == 'idle' || $activity == 'away')) $activity = 'error';
+                if ($charging !== null && in_array($detail, array('', 'charging'))) $detail = $charging ? 'charging' : '';
+                $texts = array(
+                    'cleaning' => $mower ? 'Tond la pelouse' : 'Nettoie', 'paused' => 'En pause', 'returning' => 'Retourne à sa base', 'idle' => "A l'arrêt",
+                    'away' => 'Hors de sa base', 'error' => ($error ?? '') == '' ? 'En erreur' : $error,
+                    'docked' => array('charging' => 'En charge', 'emptying' => 'Vide son bac', 'washing' => 'Lave sa serpillière', 'drying' => 'Sèche sa serpillière')[$detail] ?? 'Sur sa base'
+                );
+                $battery = $number('batteryInfo');
+                return array(
+                    'status' => $activity === null ? null : $status(in_array($activity, array('cleaning', 'returning', 'away'))),
+                    'statusText' => $join($activity === null ? $detail : $texts[$activity], $battery === null ? '' : round($battery) . ' %')
+                );
         }
         return array('status' => null, 'statusText' => '');
+    }
+
+    /**
+     * What a robot vacuum / mower does, from the value of its status command: 0 / 1, a code (Roborock, Xiaomi /
+     * Landroid) or words. Same rules as the app (entities/robot.ts): keep both in sync.
+     *
+     * @return array activity (cleaning, paused, returning, docked, idle, error; null when not known) and detail:
+     *               what its base does (charging, emptying, washing, drying), or the value itself when it isn't recognised
+     */
+    public static function getRobotActivity($value, $mower, $binary) {
+        $raw = trim(strval($value));
+        if (is_numeric($raw)) {
+            $code = floatval($raw);
+            if ($binary) return array($code > 0 ? 'cleaning' : 'idle', '');
+            if (!$mower && $code >= 6301 && $code <= 6309) return array('cleaning', '');
+            $codes = $mower ? array(
+                'cleaning' => array(2, 3, 4, 6, 7, 8, 12, 13, 31, 32, 33, 103, 110, 111), 'returning' => array(5, 30, 104),
+                'docked' => array(1), 'idle' => array(0), 'paused' => array(34), 'error' => array(9, 10)
+            ) : array(
+                'cleaning' => array(1, 4, 5, 7, 11, 16, 17, 18, 29, 30, 32), 'returning' => array(6, 15, 26, 6310),
+                'docked' => array(8, 14, 22, 23, 25, 33, 34, 100, 202), 'idle' => array(0, 2, 3, 13, 28), 'paused' => array(10), 'error' => array(9, 12, 101)
+            );
+            foreach ($codes as $activity => $values) {
+                if (in_array($code, $values)) {
+                    return array($activity, $mower ? '' : (array(8 => 'charging', 22 => 'emptying', 23 => 'washing', 25 => 'washing', 202 => 'drying')[intval($code)] ?? ''));
+                }
+            }
+            return array(null, $raw);
+        }
+        $text = self::getPlainWords($raw);
+        if (preg_match(self::$_robotNothing, $text)) return array(null, '');
+        $text = preg_replace(self::$_robotNoError, '', $text);
+        $words = array(
+            array('/\berr(eur|or)?\b|error|fault|defaut|stuck|bloque|coince|trapped|piege|souleve|lifted|upside|renverse|problem|panne|fail|echec/', 'error'),
+            array('/paus|suspend/', 'paused'),
+            array('/undocking|leaving|quitte|sortie d/', 'cleaning'),
+            array('/undocked|hors (de )?(la |sa )?(base|station)|\b(not|non|pas) (dock|en charge|charg|sur )/', 'idle'),
+            array('/retour|return(?!ed)|\bgo(ing)? ?(to |back|home|dock)|docking|homing|rentre|\bhm(usr|mid|post)|(search|cherche).*(home|dock|base|station)|vers (la |sa )?(base|station)/', 'returning'),
+            array('/empty|vidage|vidang|\bevac|vide (le|son) (bac|reservoir)|dust collect/', 'docked', 'emptying'),
+            array('/^(?=.*(mop|serp|pad|lingett|tampon|mouss)).*(wash|\blav)|^washing$/', 'docked', 'washing'),
+            array('/\bdrying|sech/', 'docked', 'drying'),
+            array('/(?<!de)(?<!dis)charg/', 'docked', preg_match('/complet|full|termin|charged|fini|100/', $text) ? '' : 'charging'),
+            array('/\bbase\b|dock|\bstation(ne)?\b|\bpark|\bhome\b|maison|garage|returned/', 'docked'),
+            array('/\bidle|veille|sleep|arret|\bstop|stand ?by|attente|wait|\bpret\b|ready|\boff\b|eteint|termin|complet|finish|\bfini|inacti|repos|disabled|desactiv|restrict/', 'idle'),
+            array('/nettoi|nettoy|clean|aspir|vacuum|sweep|balay|mop|serpill|\blav|\btond|tonte|mow|\bcut|coupe|bordure|\bedg|\brun|en cours|en marche|travail|work|operation|\bauto|spot|zone|segment|\broom|mapping|cartogr|\bactive?\b|start|demarr|moving|manual|manuel|\bon\b|\boui\b|\btrue\b/', 'cleaning')
+        );
+        foreach ($words as $word) {
+            if (preg_match($word[0], $text)) return array($word[1], $word[2] ?? '');
+        }
+        return array(null, $raw);
+    }
+
+    /** nothing to say: no error, value not received yet; "no error" in words */
+    private static $_robotNothing = '/^(0|none|null|nan|no|non|ok|rien|normal|aucune?|unknown|unavailable|inconnue?|not applicable|)$/';
+    private static $_robotNoError = '/\b(no|sans|aucune?|without) (error|erreur|fault|problem|defaut|alarm|alert)[a-z]*/';
+
+    /** accents, case, "_" and "-" apart */
+    private static function getPlainWords($value) {
+        $text = str_replace(array('à', 'â', 'ä', 'ç', 'é', 'è', 'ê', 'ë', 'î', 'ï', 'ô', 'ö', 'ù', 'û', 'ü'),
+            array('a', 'a', 'a', 'c', 'e', 'e', 'e', 'e', 'i', 'i', 'o', 'o', 'u', 'u', 'u'), mb_strtolower(strval($value)));
+        return trim(preg_replace('/[_-]+/', ' ', $text));
+    }
+
+    /** error of a robot: null = none, '' = without any text */
+    private static function getRobotError($value, $binary) {
+        $raw = trim(strval($value));
+        $text = self::getPlainWords($raw);
+        if (preg_match(self::$_robotNothing, $text) || trim(preg_replace(self::$_robotNoError, '', $text)) === '') return null;
+        if (!is_numeric($raw)) return $raw;
+        return floatval($raw) == 0 ? null : ($binary ? '' : 'Erreur ' . floatval($raw));
     }
 
     /**
@@ -1693,7 +1794,7 @@ class JeedomConnectUtils {
 
     /** widget types an app may not know yet: it lists those it knows at each connection (CONNECT widgetTypes) */
     public static $_newWidgetTypes = array('lock', 'garage', 'siren', 'weather', 'energy', 'tempo',
-        'air-quality', 'fan', 'water-heater', 'humidifier', 'valve', 'presence', 'timer', 'counter', 'tv-remote', 'calendar');
+        'air-quality', 'fan', 'water-heater', 'humidifier', 'valve', 'presence', 'timer', 'counter', 'tv-remote', 'calendar', 'robot');
 
     /**
      * Config sent to a phone whose app is older than some widget types: those widgets are sent as the
@@ -1719,7 +1820,7 @@ class JeedomConnectUtils {
         // subtitles the older type doesn't have: it would show their id
         if (in_array($widget['type'], self::$_deviceTypes) && in_array($widget['subtitle'] ?? '', array(
             'measure', 'measures', 'climate', 'speed', 'mode', 'power', 'setpoint', 'level', 'energy',
-            'moisture', 'volume', 'flow', 'battery', 'home', 'away', 'duration', 'goal', 'app', 'channel'
+            'moisture', 'volume', 'flow', 'battery', 'home', 'away', 'duration', 'goal', 'app', 'channel', 'area'
         ))) $widget['subtitle'] = '';
         switch ($widget['type']) {
             case 'lock':
@@ -1779,6 +1880,15 @@ class JeedomConnectUtils {
                 } else {
                     $widget['statusInfo'] = $widget['tempInfo'] ?? ($widget['humidityInfo'] ?? ($widget['statusInfo'] ?? null));
                     $widget['type'] = 'generic-info-string';
+                }
+                break;
+            case 'robot':
+                // its state: the older types have no word for "paused" or "returning"
+                $widget['type'] = 'generic-info-string';
+                foreach (array('statusInfo', 'batteryInfo', 'dockInfo') as $key) {
+                    if (empty($widget[$key]['id'])) continue;
+                    $widget['statusInfo'] = $widget[$key];
+                    break;
                 }
                 break;
             case 'presence':

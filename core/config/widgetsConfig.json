@@ -7160,6 +7160,338 @@
 			]
 		},
 		{
+			"type": "robot",
+			"name": "Robot",
+			"img": "robotVacuum.webp",
+			"description": "Gère un robot aspirateur ou un robot tondeuse : état, batterie, démarrage, retour à la base, pièces et programmes",
+			"variables": [
+				{
+					"name": "room",
+					"descr": "Pièce"
+				},
+				{
+					"name": "statusText",
+					"descr": "Etat affiché par le widget"
+				},
+				{
+					"name": "battery",
+					"descr": "Niveau de batterie"
+				},
+				{
+					"name": "place",
+					"descr": "Pièce en cours de nettoyage"
+				},
+				{
+					"name": "error",
+					"descr": "Erreur en cours"
+				},
+				{
+					"name": "mode",
+					"descr": "Mode en cours"
+				},
+				{
+					"name": "area",
+					"descr": "Surface nettoyée ou tondue"
+				},
+				{
+					"name": "duration",
+					"descr": "Durée"
+				}
+			],
+			"options": [
+				{
+					"id": "name",
+					"name": "Nom",
+					"required": true,
+					"category": "string"
+				},
+				{
+					"id": "nameDisplayed",
+					"name": "Nom d'affichage",
+					"description": "Nom affiché sur les pages de configuration. Si vide, alors le nom est utilisé.",
+					"category": "string"
+				},
+				{
+					"id": "subtitle",
+					"name": "Sous-titre",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "room",
+							"name": "Pièce"
+						},
+						{
+							"id": "elapsedTime",
+							"name": "Temps écoulé"
+						},
+						{
+							"id": "battery",
+							"name": "Batterie"
+						},
+						{
+							"id": "mode",
+							"name": "Mode"
+						},
+						{
+							"id": "area",
+							"name": "Surface"
+						},
+						{
+							"id": "duration",
+							"name": "Durée"
+						}
+					],
+					"description": "Information supplémentaire affichée sur le widget"
+				},
+				{
+					"id": "kind",
+					"name": "Type d'appareil",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "vacuum",
+							"name": "Robot aspirateur"
+						},
+						{
+							"id": "mower",
+							"name": "Robot tondeuse"
+						}
+					],
+					"description": "Robot aspirateur si vide"
+				},
+				{
+					"id": "statusInfo",
+					"name": "Etat",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Ce que fait le robot : un texte (Nettoyage, En charge, docked...), le code d'un Roborock, d'un Xiaomi ou d'un Landroid, ou En marche=1"
+				},
+				{
+					"id": "dockInfo",
+					"name": "Sur sa base",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Sur sa base=1. Utile si l'état ne le dit pas",
+					"generic_type": "DOCK_STATE"
+				},
+				{
+					"id": "batteryInfo",
+					"name": "Batterie",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Niveau de batterie en %",
+					"generic_type": "BATTERY"
+				},
+				{
+					"id": "chargingInfo",
+					"name": "En charge",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "En charge=1",
+					"generic_type": "BATTERY_CHARGING"
+				},
+				{
+					"id": "startAction",
+					"name": "Démarrer",
+					"required": true,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo"
+				},
+				{
+					"id": "resumeAction",
+					"name": "Reprendre",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo",
+					"description": "Reprendre après une pause, si ce n'est pas la même commande que Démarrer"
+				},
+				{
+					"id": "pauseAction",
+					"name": "Mettre en pause",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo"
+				},
+				{
+					"id": "stopAction",
+					"name": "Arrêter",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo"
+				},
+				{
+					"id": "dockAction",
+					"name": "Retour à la base",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo",
+					"generic_type": "DOCK"
+				},
+				{
+					"id": "locateAction",
+					"name": "Localiser",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"description": "Fait sonner ou parler le robot"
+				},
+				{
+					"id": "actions",
+					"name": "Pièces et programmes",
+					"required": false,
+					"category": "cmdList",
+					"description": "Liste d'actions : nettoyer la cuisine, tout l'étage, tondre les bordures...",
+					"options": {
+						"type": "action",
+						"subtype": "other",
+						"hasIcon": false,
+						"hasImage": true,
+						"hasName": true
+					}
+				},
+				{
+					"id": "modeInfo",
+					"name": "Mode",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Mode en cours : le nom de l'un des modes ci-dessous, tel que votre équipement le donne"
+				},
+				{
+					"id": "modes",
+					"name": "Modes",
+					"required": false,
+					"category": "cmdList",
+					"description": "Liste d'actions, une par mode ou par puissance d'aspiration (Silencieux, Standard, Turbo...)",
+					"options": {
+						"type": "action",
+						"subtype": "other",
+						"hasIcon": false,
+						"hasImage": true,
+						"hasName": true
+					}
+				},
+				{
+					"id": "errorInfo",
+					"name": "Erreur",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Texte de l'erreur, ou son code. Vide ou 0 sans erreur"
+				},
+				{
+					"id": "binInfo",
+					"name": "Bac à poussière plein",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Plein=1"
+				},
+				{
+					"id": "roomInfo",
+					"name": "Pièce en cours",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Nom de la pièce où se trouve le robot"
+				},
+				{
+					"id": "areaInfo",
+					"name": "Surface",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Surface nettoyée ou tondue"
+				},
+				{
+					"id": "durationInfo",
+					"name": "Durée",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Durée du nettoyage ou de la tonte, en minutes sauf si l'unité de la commande est s ou h"
+				},
+				{
+					"id": "image",
+					"name": "Image",
+					"required": false,
+					"category": "img"
+				},
+				{
+					"id": "statusImages",
+					"name": "Images sous conditions",
+					"required": false,
+					"category": "ifImgs"
+				},
+				{
+					"id": "moreWidgets",
+					"name": "Widgets supplémentaires",
+					"category": "widgets",
+					"description": "Widgets supplémentaires affichés dans la vue détails"
+				},
+				{
+					"id": "display",
+					"name": "Affichage forcé",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "widget",
+							"name": "Carte"
+						},
+						{
+							"id": "miniWidget",
+							"name": "Vignette"
+						},
+						{
+							"id": "bigWidget",
+							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
+							"id": "detail",
+							"name": "Détail"
+						}
+					],
+					"description": "Affichage forcé du widget"
+				},
+				{
+					"id": "hideControlDevice",
+					"name": "Masquer l'appareil",
+					"category": "binary",
+					"description": "[Android 11+] Ne pas remonter ce widget dans les appareils contrôlés par Android"
+				},
+				{
+					"id": "allowOnUnlock",
+					"name": "Contrôle depuis l'écran de verrouillage",
+					"category": "binary",
+					"description": "[Android 13+] Autorise le contrôle de l'appareil depuis l'écran de verrouillage"
+				}
+			]
+		},
+		{
 			"type": "siren",
 			"name": "Sirène",
 			"img": "alarm_grey.webp",
