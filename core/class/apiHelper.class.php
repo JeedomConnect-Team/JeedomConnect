@@ -676,7 +676,14 @@ class apiHelper {
 
         case 'GET_CALENDAR_EVENTS':
           $result = JeedomConnectCalendar::getEvents($param['calendars'] ?? array(), $param['start'] ?? '', $param['end'] ?? '', $param['rev'] ?? null);
+          // the app offers changes to the administrators only when the plugin knows them
+          $result['editable'] = true;
           return JeedomConnectUtils::addTypeInPayload($result, 'SET_CALENDAR_EVENTS');
+          break;
+
+        case 'SAVE_CALENDAR_EVENT':
+        case 'REMOVE_CALENDAR_EVENT':
+          return JeedomConnectUtils::addTypeInPayload(JeedomConnectCalendar::change($eqLogic, $method, $param), 'CALENDAR_EVENT_CHANGED');
           break;
 
         case 'GET_JEEDOM_MESSAGES':

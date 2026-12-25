@@ -17,7 +17,8 @@
  */
 
 /**
- * Calendars of the Agenda plugin (`calendar`), for the calendar widget: read only.
+ * Calendars of the Agenda plugin (`calendar`), for the calendar widget: their events, and for the
+ * administrators adding, changing and removing them.
  *
  * A calendar is known by its "En cours" command (in_progress): the widget holds a list of info
  * commands like the presence one, so it is refreshed when an event starts or ends.
@@ -28,6 +29,8 @@ class JeedomConnectCalendar {
     /** longest period of one request (days) and most occurrences in its answer */
     const MAX_DAYS = 400;
     const MAX_OCCURRENCES = 6000;
+    /** what a change applies to: this occurrence, this one and the next ones, all of them */
+    const SCOPES = array('one', 'next', 'all');
 
     /** the Agenda plugin is installed and active */
     public static function isAvailable() {
@@ -223,6 +226,8 @@ class JeedomConnectCalendar {
             // "Ne pas afficher dans le dashboard": only on the calendar page
             'hidden' => $event->getCmd_param('noDisplayOnDashboard', 0) == 1,
             'repeat' => self::describeRepeat($event),
+            // dates added one by one, or taken from another calendar
+            'more' => $event->getRepeat('includeDate') != '' || $event->getRepeat('includeDateFromCalendar') != '',
             'onStart' => self::describeActions($event->getCmd_param('start')),
             'onEnd' => self::describeActions($event->getCmd_param('end'))
         );
@@ -252,7 +257,12 @@ class JeedomConnectCalendar {
         }
         if (!in_array($repeat['nationalDay'] ?? 'all', array('', 'all'))) $res['only'] = $repeat['nationalDay'];
         $until = strval($event->getUntil());
-        if ($until !== '' && substr($until, 0, 4) !== '0000') $res['until'] = substr($until, 0, 10);
+        if ($until !== '' && substr($until, 0, 4) !== '0000') {
+            // the last day it may take place: an event at 09:00 repeated until the 8th at 00:00 stops the 7th
+            $last = substr($until, 0, 10);
+            if (substr($until, 11, 8) <= substr($event->getStartDate(), 11, 8)) $last = self::addDays($last, -1);
+            $res['until'] = $last;
+        }
         return $res;
     }
 
@@ -297,5 +307,332 @@ class JeedomConnectCalendar {
         if (!is_string($text) && !is_numeric($text)) return '';
         $text = preg_replace('/<br\s*\/?>|<\/p>|<\/div>/i', "\n", strval($text));
         return trim(html_entity_decode(strip_tags(html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8')), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+    }
+
+    // --- changes --------------------------------------------------------------------------------------
+
+    /**
+     * Only for the administrators: the one signed in on the phone, else the user of the equipment
+     *
+     * @param JeedomConnect $eqLogic
+     */
+    public static function assertCanEdit($eqLogic, $userHash) {
+        $user = is_string($userHash) && $userHash !== '' ? user::byHash($userHash) : null;
+        if (!is_object($user)) $user = $eqLogic->getUser();
+        if (!is_object($user) || $user->getEnable() != 1 || $user->getProfils() != 'admin') {
+            throw new Exception(__('Seul un administrateur peut modifier les agendas', __FILE__));
+        }
+        if (!self::isAvailable()) throw new Exception(__("Le plugin Agenda n'est pas actif", __FILE__));
+    }
+
+    /**
+     * SAVE_CALENDAR_EVENT / REMOVE_CALENDAR_EVENT: what prevents it goes in the answer, shown in the
+     * form (an exception would be a message over the page).
+     *
+     * @return array {id} or {error}
+     */
+    public static function change($eqLogic, $method, $param) {
+        try {
+            self::assertCanEdit($eqLogic, $param['userHash'] ?? null);
+            if ($method == 'SAVE_CALENDAR_EVENT') return array('id' => self::saveEvent($param));
+            self::removeEvent($param);
+            return array('id' => strval($param['id'] ?? ''));
+        } catch (Throwable $e) {
+            JCLog::warning('Calendar widget, ' . $method . ': ' . $e->getMessage());
+            return array('error' => $e->getMessage());
+        }
+    }
+
+    /**
+     * Adds an event, or changes one.
+     *
+     * @param array $param calendar ("En cours" command), title, start, end (Y-m-d H:i), location?, notes?, color?,
+     *              repeat? (same format as the one sent; null: none, absent: unchanged),
+     *              and to change an event: id, scope (see SCOPES), occurrence (start of the one opened)
+     * @return string id of the event
+     */
+    public static function saveEvent($param) {
+        $calendars = self::byCmdIds(array($param['calendar'] ?? 0));
+        if (count($calendars) == 0) throw new Exception(__('Agenda introuvable', __FILE__));
+        $calendar = reset($calendars);
+        $data = array(
+            'title' => trim(mb_substr(strval($param['title'] ?? ''), 0, 200)),
+            'start' => self::toTime($param['start'] ?? ''),
+            'end' => self::toTime($param['end'] ?? ''),
+            'location' => trim(mb_substr(strval($param['location'] ?? ''), 0, 500)),
+            'notes' => trim(mb_substr(strval($param['notes'] ?? ''), 0, 5000)),
+            'color' => preg_match('/^#[0-9a-f]{6}$/i', strval($param['color'] ?? '')) ? strtolower($param['color']) : null
+        );
+        if ($data['title'] === '') throw new Exception(__("Le nom de l'événement est vide", __FILE__));
+        if ($data['start'] === null || $data['end'] === null || $data['end'] <= $data['start']) {
+            throw new Exception(__("La fin de l'événement doit être après son début", __FILE__));
+        }
+        // the Agenda plugin ends each occurrence of this repetition on its first day
+        if (!empty($param['repeat']['at']) && self::daysBetween($data['start'], $data['end']) > 0) {
+            throw new Exception(__("Un événement qui se termine un autre jour ne peut pas se répéter un jour précis du mois", __FILE__));
+        }
+        // an absent repetition is not the same as none
+        if (array_key_exists('repeat', $param)) $data['repeat'] = is_array($param['repeat']) ? $param['repeat'] : null;
+
+        if (empty($param['id'])) {
+            $event = new calendar_event();
+            foreach (array('name' => '', 'icon' => '', 'color' => '#2980b9', 'text_color' => '#ffffff', 'transparent' => 0,
+                'noDisplayOnDashboard' => 0, 'start' => array(), 'end' => array(), 'in_progress' => 0) as $key => $value) {
+                $event->setCmd_param($key, $value);
+            }
+            self::applyRepeat($event, null);
+            self::apply($event, $calendar, $data);
+            $event->setStartDate($data['start']);
+            $event->setEndDate($data['end']);
+            $event->save();
+            $calendar->refreshWidget();
+            return strval($event->getId());
+        }
+
+        list($event, $scope, $occurrence) = self::getOccurrence($param);
+        $previous = $event->getEqLogic();
+        if ($scope == 'all') {
+            // the occurrence opened is not always the first one: the whole series moves as much
+            $shift = $occurrence === null ? 0 : self::daysBetween($occurrence, $data['start']);
+            $first = $occurrence === null ? $data['start'] : self::addDays(substr($event->getStartDate(), 0, 10), $shift) . substr($data['start'], 10);
+            $last = self::addDays(substr($first, 0, 10), self::daysBetween($data['start'], $data['end'])) . substr($data['end'], 10);
+            self::apply($event, $calendar, $data);
+            if ($shift != 0) self::shiftDates($event, $shift);
+            $event->setStartDate($first);
+            $event->setEndDate($last);
+            $event->save();
+            $saved = $event;
+        } else {
+            // the occurrence (and the next ones) become an event of their own, with the same actions
+            $saved = clone $event;
+            $saved->setId('');
+            $day = substr($occurrence, 0, 10);
+            if ($scope == 'one') {
+                foreach (array('includeDate', 'excludeDate', 'includeDateFromCalendar', 'excludeDateFromCalendar') as $key) $saved->setRepeat($key, '');
+                self::applyRepeat($saved, null);
+                self::removeOccurrence($event, $occurrence);
+            } else {
+                self::keepDates($saved, function ($date) use ($day) { return $date >= $day; });
+                self::cutBefore($event, $day);
+            }
+            self::assertRemoved($event, $scope, $occurrence);
+            self::apply($saved, $calendar, $data);
+            if ($scope == 'next' && ($shift = self::daysBetween($occurrence, $data['start'])) != 0) self::shiftDates($saved, $shift);
+            $saved->setStartDate($data['start']);
+            $saved->setEndDate($data['end']);
+            // in progress: it goes on in the new event, the start actions are not run again
+            $running = $event->getCmd_param('in_progress', 0) == 1 && $occurrence <= date('Y-m-d H:i:s');
+            $saved->setCmd_param('in_progress', $running ? 1 : 0);
+            if ($running) $event->setCmd_param('in_progress', 0);
+            $saved->save();
+            $event->save();
+        }
+        if (is_object($previous) && $previous->getId() != $calendar->getId()) self::refreshProgress($previous);
+        $calendar->refreshWidget();
+        return strval($saved->getId());
+    }
+
+    /**
+     * @param array $param id, scope, occurrence (see saveEvent)
+     */
+    public static function removeEvent($param) {
+        list($event, $scope, $occurrence) = self::getOccurrence($param);
+        $calendar = $event->getEqLogic();
+        if ($scope == 'all') {
+            $event->remove();
+        } else {
+            if ($scope == 'one') self::removeOccurrence($event, $occurrence);
+            else self::cutBefore($event, substr($occurrence, 0, 10));
+            self::assertRemoved($event, $scope, $occurrence);
+            $event->save();
+        }
+        if (is_object($calendar)) $calendar->refreshWidget();
+    }
+
+    /**
+     * The event of a request, and what is really to be changed: its only occurrence is the whole event
+     *
+     * @return array [event, scope, start of the occurrence]
+     */
+    private static function getOccurrence($param) {
+        $event = calendar_event::byId(intval($param['id'] ?? 0));
+        if (!is_object($event) || !is_object($event->getEqLogic())) throw new Exception(__("Cet événement n'existe plus", __FILE__));
+        $scope = in_array($param['scope'] ?? '', self::SCOPES, true) ? $param['scope'] : 'all';
+        $start = self::toTime($param['occurrence'] ?? '');
+        if ($start === null) {
+            if ($scope != 'all') throw new Exception(__('Date incorrecte', __FILE__));
+            return array($event, $scope, null);
+        }
+        $day = substr($start, 0, 10);
+        $found = false;
+        foreach ($event->calculOccurrence($day . ' 00:00:00', self::addDays($day, 1) . ' 00:00:00') as $occurrence) {
+            if ($occurrence['start'] == $start) $found = true;
+        }
+        // changed in Jeedom since it was shown
+        if (!$found) throw new Exception(__("Cet événement a changé, rouvrez l'agenda", __FILE__));
+        if ($scope == 'all') return array($event, $scope, $start);
+
+        if ($event->getRepeat('enable') != 1 && count(self::dates($event->getRepeat('includeDate'))) == 0 && $event->getRepeat('includeDateFromCalendar') == '') {
+            return array($event, 'all', $start);
+        }
+        if ($scope == 'next') {
+            $before = false;
+            foreach ($event->calculOccurrence(min($event->getStartDate(), self::addDays($day, -3700) . ' 00:00:00'), $day . ' 00:00:00') as $occurrence) {
+                if (substr($occurrence['start'], 0, 10) < $day) {
+                    $before = true;
+                    break;
+                }
+            }
+            if (!$before) $scope = 'all';
+        } else if (in_array($event->getRepeat('unite'), array('minutes', 'hours')) && $event->getRepeat('enable') == 1 && $event->getRepeat('mode') != 'advance') {
+            // the Agenda plugin removes whole days
+            throw new Exception(__('Un événement répété dans la journée ne se modifie pas une fois à la fois', __FILE__));
+        }
+        return array($event, $scope, $start);
+    }
+
+    private static function removeOccurrence($event, $start) {
+        $day = substr($start, 0, 10);
+        self::keepDates($event, function ($date) use ($day) { return $date != $day; }, array('includeDate'));
+        if ($event->getRepeat('enable') == 1) {
+            $event->setRepeat('excludeDate', trim($event->getRepeat('excludeDate') . ',' . $day, ','));
+        } else if (substr($event->getStartDate(), 0, 10) == $day) {
+            // the date of the event itself: the first of the added ones takes its place
+            $dates = self::dates($event->getRepeat('includeDate'));
+            if (count($dates) == 0) return;
+            $first = min($dates);
+            $length = self::daysBetween($event->getStartDate(), $event->getEndDate());
+            self::keepDates($event, function ($date) use ($first) { return $date != $first; }, array('includeDate'));
+            $event->setStartDate($first . substr($event->getStartDate(), 10));
+            $event->setEndDate(self::addDays($first, $length) . substr($event->getEndDate(), 10));
+        }
+    }
+
+    /** ends a repetition the day before */
+    private static function cutBefore($event, $day) {
+        self::keepDates($event, function ($date) use ($day) { return $date < $day; });
+        if ($event->getRepeat('enable') == 1) $event->setUntil($day . ' 00:00:00');
+    }
+
+    /** the dates taken from another calendar can't be removed here: nothing is saved then */
+    private static function assertRemoved($event, $scope, $start) {
+        $day = substr($start, 0, 10);
+        foreach ($event->calculOccurrence($day . ' 00:00:00', self::addDays($day, $scope == 'one' ? 1 : 400) . ' 00:00:00') as $occurrence) {
+            $date = substr($occurrence['start'], 0, 10);
+            if ($scope == 'one' ? $date == $day : $date >= $day) {
+                throw new Exception(__("Les dates de cet événement viennent d'un autre agenda : modifiez-le dans Jeedom", __FILE__));
+            }
+        }
+    }
+
+    private static function apply($event, $calendar, $data) {
+        $event->setEqLogic_id($calendar->getId());
+        // texts are sent as they were read: an unchanged one keeps its formatting and its commands
+        $title = self::plain($event->getCmd_param('eventName')) ?: self::plain($event->getCmd_param('name'));
+        if ($data['title'] !== self::plain(jeedom::toHumanReadable($title)) || $event->getCmd_param('eventName') == '') {
+            $event->setCmd_param('eventName', jeedom::fromHumanReadable(self::storable($data['title'])));
+        }
+        foreach (array('location' => 'location', 'notes' => 'note') as $key => $name) {
+            if ($data[$key] !== self::plain($event->getCmd_param($name))) $event->setCmd_param($name, self::storable($data[$key]));
+        }
+        if ($data['color'] !== null && ($data['color'] !== strtolower($event->getCmd_param('color')) || $event->getCmd_param('transparent', 0) == 1)) {
+            list($r, $g, $b) = sscanf($data['color'], '#%02x%02x%02x');
+            $event->setCmd_param('color', $data['color']);
+            $event->setCmd_param('text_color', (0.299 * $r + 0.587 * $g + 0.114 * $b) > 160 ? '#000000' : '#ffffff');
+            $event->setCmd_param('transparent', 0);
+        }
+        if (array_key_exists('repeat', $data)) {
+            if ($data['repeat'] === null) {
+                foreach (array('includeDate', 'excludeDate', 'includeDateFromCalendar', 'excludeDateFromCalendar') as $key) $event->setRepeat($key, '');
+            }
+            self::applyRepeat($event, $data['repeat']);
+        }
+    }
+
+    /** the format of describeRepeat, in the one of the Agenda plugin */
+    private static function applyRepeat($event, $repeat) {
+        $days = array();
+        $kept = is_array($repeat['days'] ?? null) ? array_map('intval', $repeat['days']) : array();
+        for ($day = 1; $day <= 7; $day++) $days[$day] = count($kept) == 0 || in_array($day, $kept) ? 1 : 0;
+        $event->setRepeat('excludeDay', $days);
+        if ($repeat === null) {
+            $event->setRepeat('enable', 0);
+            return;
+        }
+        $names = array('monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday');
+        $advance = in_array($repeat['at'] ?? '', array('first', 'second', 'third', 'fourth', 'last'), true) && in_array($repeat['day'] ?? '', $names, true);
+        $only = $repeat['only'] ?? 'all';
+        $event->setRepeat('enable', 1);
+        $event->setRepeat('mode', $advance ? 'advance' : 'simple');
+        $event->setRepeat('positionAt', $advance ? $repeat['at'] : 'first');
+        $event->setRepeat('day', $advance ? $repeat['day'] : 'monday');
+        $event->setRepeat('freq', $advance ? 1 : min(999, max(1, intval($repeat['every'] ?? 1))));
+        $event->setRepeat('unite', !$advance && in_array($repeat['unit'] ?? '', array('minutes', 'hours', 'days', 'month', 'years'), true) ? $repeat['unit'] : 'days');
+        $event->setRepeat('nationalDay', in_array($only, array('exeptNationalDay', 'onlyNationalDay', 'onlyEven', 'onlyOdd'), true) ? $only : 'all');
+        $until = self::toDate($repeat['until'] ?? '');
+        $event->setUntil($until === null ? null : $until->format('Y-m-d') . ' 23:59:59');
+    }
+
+    /** the added and removed dates of an event ("2026-12-25,2027-01-02:2027-01-08") that satisfy $test */
+    private static function keepDates($event, $test, $keys = array('includeDate', 'excludeDate')) {
+        foreach ($keys as $key) {
+            $text = strval($event->getRepeat($key));
+            if ($text === '') continue;
+            $dates = self::dates($text);
+            $kept = array_values(array_filter($dates, $test));
+            if (count($kept) != count($dates)) $event->setRepeat($key, implode(',', $kept));
+        }
+    }
+
+    /** the series moves: its removed dates too, except the ones of an event of every day and the periods */
+    private static function shiftDates($event, $shift) {
+        if ($event->getRepeat('enable') == 1 && $event->getRepeat('mode') != 'advance' && $event->getRepeat('unite') == 'days' && $event->getRepeat('freq') == 1) return;
+        foreach (array('includeDate', 'excludeDate') as $key) {
+            $dates = array_filter(array_map('trim', explode(',', strval($event->getRepeat($key)))), 'strlen');
+            if (count($dates) == 0) continue;
+            $event->setRepeat($key, implode(',', array_map(function ($date) use ($shift) {
+                return strpos($date, ':') !== false ? $date : self::addDays(date('Y-m-d', strtotime($date)), $shift);
+            }, $dates)));
+        }
+    }
+
+    private static function dates($text) {
+        $res = array();
+        foreach (explode(',', strval($text)) as $date) {
+            $limits = array_map('trim', explode(':', $date));
+            if ($limits[0] === '' || strtotime($limits[0]) === false) continue;
+            $day = date('Y-m-d', strtotime($limits[0]));
+            $last = count($limits) == 2 && strtotime($limits[1]) !== false ? date('Y-m-d', strtotime($limits[1])) : $day;
+            for ($i = 0; $day <= $last && $i < 1000; $i++, $day = self::addDays($day, 1)) $res[] = $day;
+        }
+        return array_values(array_unique($res));
+    }
+
+    private static function refreshProgress($calendar) {
+        $cmd = $calendar->getCmd('info', 'in_progress');
+        if (is_object($cmd)) $cmd->event($cmd->execute());
+        $calendar->refreshWidget();
+    }
+
+    /** the table of the Agenda plugin refuses the emojis: written like in a web page, read back by plain() */
+    private static function storable($text) {
+        return preg_replace_callback('/[\x{10000}-\x{10FFFF}]/u', function ($match) {
+            return '&#' . mb_ord($match[0], 'UTF-8') . ';';
+        }, $text);
+    }
+
+    private static function addDays($day, $count) {
+        return (new DateTime($day))->modify(($count < 0 ? '-' : '+') . abs($count) . ' days')->format('Y-m-d');
+    }
+
+    private static function daysBetween($from, $to) {
+        return intval((new DateTime(substr($from, 0, 10)))->diff(new DateTime(substr($to, 0, 10)))->format('%r%a'));
+    }
+
+    /** "2026-12-25 14:00" or with its seconds */
+    private static function toTime($text) {
+        if (!preg_match('/^(\d{4})-(\d\d)-(\d\d) ([01]\d|2[0-3]):([0-5]\d)(:[0-5]\d)?$/', strval($text), $match)) return null;
+        if (!checkdate(intval($match[2]), intval($match[3]), intval($match[1]))) return null;
+        return substr($text, 0, 16) . ($match[6] ?? ':00');
     }
 }
