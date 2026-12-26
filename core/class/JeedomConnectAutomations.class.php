@@ -166,6 +166,8 @@ class JeedomConnectAutomations {
                 $listener->setFunction('jobExecutor');
             }
             $listener->setOption($automation);
+            // only the commands of the present condition: an existing listener still holds those of the former one
+            $listener->setEvent(array());
             foreach ($cmds as $cmdId) {
                 $cmd = cmd::byId($cmdId);
                 if (is_object(($cmd))) {
@@ -221,6 +223,11 @@ class JeedomConnectAutomations {
         } elseif ($trigger["type"] == "event") {
             $event = $trigger["options"]["event"];
             $cmds = JeedomConnectUtils::getCmdIdFromText($event);
+
+            // listener saved before 1.31.3: it may still follow the commands of a former condition
+            if (isset($options["event_id"]) && !in_array($options["event_id"], $cmds)) {
+                return;
+            }
 
             if (count($cmds) == 1 && $event == "#" . $cmds[0] . "#") {
                 //cmd only, handle any event
