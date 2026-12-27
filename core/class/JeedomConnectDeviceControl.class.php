@@ -299,6 +299,8 @@ class JeedomConnectDeviceControl {
 
             case 'shutter':
                 $deviceType = 'TYPE_SHUTTER';
+                // position shown inverted in the app (useWidget)
+                $isInverted = $widget['statusInfo']['subType'] == "numeric" && !empty($widget['statusInfo']['invert']);
                 if ($widget['statusInfo']['subType'] == "numeric") {
                     if (key_exists('positionAction', $widget) && $widget['positionAction']['id'] != null) {
                         if ($widget['upAction']['id'] != null && $widget['downAction']['id'] != null) {
@@ -318,11 +320,19 @@ class JeedomConnectDeviceControl {
                     $device['onAction'] = JeedomConnectUtils::getActionCmd($widget['upAction']);
                     $device['offAction'] = JeedomConnectUtils::getActionCmd($widget['downAction']);
                     $device['status'] = self::getTranslatedStatus($cmdData, $widget);
+                    if ($isInverted) {
+                        // closed at the maximum only: 30 of 100 is open at 70 %
+                        $max = is_numeric($widget['statusInfo']['maxValue'] ?? null) ? floatval($widget['statusInfo']['maxValue']) : 100;
+                        $device['status'] = floatval($cmdData[$widget['statusInfo']['id']] ?? 0) < $max ? 'on' : 'off';
+                    }
                     $device['statusText'] = ($device['status'] == 'on') ? "Ouvert" : "Fermé";
                 }
                 if (($controlTemplate == "TYPE_RANGE" || $controlTemplate == "TYPE_TOGGLE_RANGE") && key_exists('positionAction', $widget)) {
                     $device['rangeAction'] = JeedomConnectUtils::getActionCmd($widget['positionAction']);
                     JeedomConnectUtils::getRangeStatus($cmdData, $widget['statusInfo'], $device);
+                    // rangeStatus stays the command's own value: the app inverts what it shows and what it sends
+                    // (an older app ignores the flag and does neither)
+                    if ($isInverted) $device['rangeInvert'] = true;
                 }
 
                 break;

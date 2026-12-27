@@ -688,10 +688,13 @@ class JeedomConnectCar {
         switch ($type) {
             case 'shutter':
                 $actions = self::getMenuActions($widget, array('up' => 'upAction', 'stop' => 'stopAction', 'down' => 'downAction'));
+                // position shown inverted, like in the app: the command gets its own value back
+                $isInverted = ($widget['statusInfo']['subType'] ?? '') == 'numeric' && !empty($widget['statusInfo']['invert']);
                 if (self::hasCmd($widget['positionAction'] ?? null)) {
                     $bounds = self::getBounds($widget['positionAction'], $widget['statusInfo'] ?? array());
                     foreach (array(0, 50, 100) as $pct) {
                         $target = self::round($bounds['min'] + ($bounds['max'] - $bounds['min']) * $pct / 100);
+                        if ($isInverted) $target = self::round($bounds['min'] + $bounds['max'] - $target);
                         $actions[] = array_merge(array('key' => 'position', 'label' => $pct . ' %'), self::withSlider($widget['positionAction'], $target));
                     }
                 }
@@ -703,6 +706,7 @@ class JeedomConnectCar {
                 $position = $val('statusInfo');
                 if (($widget['statusInfo']['subType'] ?? '') == 'numeric' && is_numeric($position)) {
                     $bounds = self::getBounds($widget['positionAction'] ?? array(), $widget['statusInfo']);
+                    if ($isInverted) $position = $bounds['min'] + $bounds['max'] - $position;
                     $device['statusText'] = self::percent($position, $bounds) . ' %';
                     $device['status'] = $position > $bounds['min'] ? 'on' : 'off';
                 }
@@ -1363,6 +1367,7 @@ class JeedomConnectCar {
             usort($statusImages, function ($a, $b) {
                 return intval($a['index'] ?? 0) - intval($b['index'] ?? 0);
             });
+            $cmdData = self::getShownValues($widget, $cmdData);
             foreach ($statusImages as $item) {
                 if (!is_array($item) || empty($item['condition'])) continue;
                 if (self::evaluateIconCondition($item['condition'], $widget, $cmdData) === true) {
@@ -1373,6 +1378,33 @@ class JeedomConnectCar {
         }
         if ($image == null) $image = $widgetImage;
         return self::normalizeIcon($image);
+    }
+
+    /**
+     * Values as the app shows them, for the image conditions: an info whose "Inverser" option is checked is
+     * inverted (same rule as useWidget in the app: 1 - value, or max - value for a numeric one).
+     * A copy: getTranslatedStatus and getDeviceState invert the raw values themselves.
+     */
+    private static function getShownValues($widget, $cmdData) {
+        $infos = array();
+        foreach ($widget as $key => $value) {
+            if (substr($key, -4) === 'Info') $infos[] = $value;
+        }
+        // last: they win when the same command is in both, like in the app
+        if (is_array($widget['moreInfos'] ?? null)) $infos = array_merge($infos, array_values($widget['moreInfos']));
+
+        $shown = $cmdData;
+        foreach ($infos as $info) {
+            $id = is_array($info) ? strval($info['id'] ?? '') : '';
+            if ($id === '' || !array_key_exists($id, $cmdData)) continue;
+            $value = $cmdData[$id];
+            if (!empty($info['invert']) && is_numeric($value)) {
+                if (($info['subType'] ?? '') == 'binary') $value = 1 - $value;
+                if (($info['subType'] ?? '') == 'numeric') $value = (floatval($info['maxValue'] ?? 0) ?: 100) - $value;
+            }
+            $shown[$id] = $value;
+        }
+        return $shown;
     }
 
     /**
