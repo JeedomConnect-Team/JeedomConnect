@@ -2122,6 +2122,15 @@ class JeedomConnect extends eqLogic {
 			return;
 		}
 
+		$platformOs = $this->getConfiguration('platformOs');
+		// messages for the app itself: nothing shown on the iPhone (sendNotif bin vNotif_3; the older
+		// one takes any value other than 'android' for 'ios')
+		$isInternal = in_array($data["type"], array('SET_NOTIFS_CONFIG', 'ASK_ALREADY_ANSWERED'))
+			|| ($data["type"] == 'DISPLAY_NOTIF' && ($data["payload"]["message"] ?? null) === 'cancel');
+		if ($platformOs == 'ios' && $isInternal) {
+			$platformOs = 'ios-silent';
+		}
+
 		if ($this->getConfiguration('platformOs') == 'ios' && $data["type"] == "DISPLAY_NOTIF") {
 			// JCLog::info("on passe chez ios");
 			$postData["data"]["payload"]["display_options"] = JeedomConnectUtils::getIosPostData($data);
@@ -2131,7 +2140,7 @@ class JeedomConnect extends eqLogic {
 			chmod($binPath, 0555);
 		}
 
-		$cmd = $binPath . " -token='" . $postData['to'] . "' -os='" . $this->getConfiguration('platformOs') .  "' -type='" . $data["type"] . "' -payload='" . json_encode($postData["data"]["payload"], JSON_HEX_APOS) . "' 2>&1";
+		$cmd = $binPath . " -token='" . $postData['to'] . "' -os='" . $platformOs .  "' -type='" . $data["type"] . "' -payload='" . json_encode($postData["data"]["payload"], JSON_HEX_APOS) . "' 2>&1";
 		$cmdIdInfo = is_null($cmdId) ? '' : "to [" . $cmdId . "] ";
 		// JCLog::info("Send notification " . $cmdIdInfo . "with data " . json_encode($postData));
 		JCLog::info("Send notification " . $cmdIdInfo . "with data " . json_encode($postData["data"]));
