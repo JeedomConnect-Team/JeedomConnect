@@ -1792,6 +1792,15 @@ class JeedomConnectUtils {
         return array($worst, $main);
     }
 
+    /**
+     * Page of a "goToPage" action as the app reads it: the id of a menu alone, as typed in the button
+     * component, means that menu (114 => pageId=114); any other path is kept (scenarios, widgetId=12...)
+     */
+    public static function toPagePath($path) {
+        $path = trim((string) $path);
+        return preg_match('/^\d+$/', $path) ? 'pageId=' . $path : $path;
+    }
+
     /** widget types an app may not know yet: it lists those it knows at each connection (CONNECT widgetTypes) */
     public static $_newWidgetTypes = array('lock', 'garage', 'siren', 'weather', 'energy', 'tempo',
         'air-quality', 'fan', 'water-heater', 'humidifier', 'valve', 'presence', 'timer', 'counter', 'tv-remote', 'calendar', 'robot');

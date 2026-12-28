@@ -1382,6 +1382,14 @@ class JeedomConnect extends eqLogic {
 			if (count($moreWidget) > 0) JCLog::debug('more widgets children to add -- ' . json_encode($moreWidget));
 			$widgetIdInGroup = $moreWidget;
 		}
+
+		foreach ($widgets as $key => $widget) {
+			if (!is_array($widget['actions'] ?? null)) continue;
+			foreach ($widget['actions'] as $index => $action) {
+				if (($action['action'] ?? '') != 'goToPage' || !isset($action['options']['path'])) continue;
+				$widgets[$key]['actions'][$index]['options']['path'] = JeedomConnectUtils::toPagePath($action['options']['path']);
+			}
+		}
 		return $widgets;
 	}
 

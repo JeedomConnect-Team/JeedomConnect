@@ -1448,7 +1448,7 @@ function getHtmlItem(type, option) {
         html = `
             <div class="input-group input-group-sm" style="width: 100%">
                 <span class="input-group-addon roundedLeft" style="width: 100px">Page</span>
-                <input style="width:100%;" class='input-sm form-control roundedRight title actionListAttr' type="string" data-l1key="options" data-l2key="path" value="" placeholder="chemin de la page à afficher" />
+                <input style="width:100%;" class='input-sm form-control roundedRight title actionListAttr' type="string" data-l1key="options" data-l2key="path" value="" placeholder="Id du menu (ex : 114), ou widgetId=12, rooms, scenarios, notifications, timeline, messages" title="L'id d'un menu est affiché en survolant ce menu dans l'assistant de configuration" />
             </div>`;
 
     } else if (type == 'security') {
