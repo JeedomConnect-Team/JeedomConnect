@@ -108,10 +108,9 @@ require_once dirname(__FILE__) . '/../../core/class/JeedomConnect.class.php';
       $html .= '<td style="width:40px;"><span class="eqJcName" style="display:none">' . $eqName . '</span><input type="text" class="objectAttr" data-l1key="name" value="' . $eqName . '" /></td>';
 
       // **********    deviceName    ****************
-      $platform = ($eqLogic->getConfiguration('platformOs') == '') ? ''
-        : (
-          ($eqLogic->getConfiguration('platformOs') == 'ios') ? ' <i class="fab fa-apple"></i>' : ' <i class="fab fa-android"></i>'
-        );
+      $platformIcons = array('ios' => 'apple', 'macos' => 'apple', 'windows' => 'windows', 'linux' => 'linux');
+      $platformOs = $eqLogic->getConfiguration('platformOs');
+      $platform = ($platformOs == '') ? '' : ' <i class="fab fa-' . ($platformIcons[$platformOs] ?? 'android') . '"></i>';
       $html .= '<td style="width:200px;"><span class="label" data-l1key="deviceName" title="' . $eqLogic->getConfiguration('platformOs') . '">' . $eqLogic->getConfiguration('deviceName') .  '</span>' . $platform . '</td>';
 
       // **********    ROOM    ****************

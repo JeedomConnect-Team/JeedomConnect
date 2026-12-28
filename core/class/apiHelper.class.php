@@ -576,6 +576,12 @@ class apiHelper {
           $eqLogic->setConfiguration('lastSeen', time());
           $eqLogic->save(true);
 
+          // what a phone gets by a push: even while the window is hidden
+          if ($eqLogic->isComputer()) {
+            $waiting = JeedomConnectComputer::take($eqLogic);
+            if (!is_null($waiting)) return $waiting;
+          }
+
           if ($eqLogic->getConfiguration('appState', '') != 'active') {
             return null;
           }
@@ -619,6 +625,11 @@ class apiHelper {
           */
           break;
 
+
+        case 'PUSH_RECEIVED':
+          JeedomConnectComputer::received($eqLogic->getLogicalId(), $param['ids'] ?? null);
+          return null;
+          break;
 
         case 'CONNECT':
           $result = self::checkConnexion($eqLogic, $param);
@@ -1075,7 +1086,9 @@ class apiHelper {
       }
     }
 
-    if ($eqLogic->getConfiguration('platformOs') == '') $eqLogic->createCommands($param['platformOs']);
+    // a computer: also when the equipment was the one of a phone before
+    $isNewComputer = JeedomConnectComputer::isComputer($param['platformOs']) && !is_object($eqLogic->getCmd('info', 'isLocked'));
+    if ($eqLogic->getConfiguration('platformOs') == '' || $isNewComputer) $eqLogic->createCommands($param['platformOs']);
     $eqLogic->setConfiguration('platformOs', $param['platformOs']);
     $eqLogic->setConfiguration('appVersion', $param['appVersion'] ?? '#NA#');
     $eqLogic->setConfiguration('appTypeVersion', $param['appTypeVersion'] ?? '');
@@ -3676,10 +3689,10 @@ class apiHelper {
     }
     if (isset($infos['nextAlarm']) && is_numeric($infos['nextAlarm'])) {
       $eqLogic->checkAndUpdateCmd('nextAlarm', floor(intval($infos['nextAlarm'] / 1000)));
-      $eqLogic->checkAndUpdateCmd('nextAlarmPackage', $infos['alarmPackage']);
+      $eqLogic->checkAndUpdateCmd('nextAlarmPackage', $infos['alarmPackage'] ?? '');
     } else {
       $eqLogic->checkAndUpdateCmd('nextAlarm', -1);
-      $eqLogic->checkAndUpdateCmd('nextAlarmPackage', $infos['alarmPackage']);
+      $eqLogic->checkAndUpdateCmd('nextAlarmPackage', $infos['alarmPackage'] ?? '');
     }
 
     if (isset($infos['alarmFiltered']) && $infos['alarmFiltered']) {
@@ -3688,6 +3701,20 @@ class apiHelper {
 
     if (isset($infos['volumes'])) {
       self::setVolume($eqLogic, $infos['volumes']);
+    }
+
+    // computers
+    if (isset($infos['isLocked'])) {
+      $eqLogic->checkAndUpdateCmd('isLocked', $infos['isLocked'] ? 1 : 0);
+    }
+    if (isset($infos['networkType'])) {
+      $eqLogic->checkAndUpdateCmd('networkType', $infos['networkType']);
+    }
+    foreach (array('volume', 'diskFree', 'diskSize') as $key) {
+      if (isset($infos[$key]) && is_numeric($infos[$key])) $eqLogic->checkAndUpdateCmd($key, $infos[$key]);
+    }
+    if ($eqLogic->isComputer() && !empty($infos['event']) && $infos['event'] != 'periodicEvent') {
+      $eqLogic->checkAndUpdateCmd('lastEvent', $infos['event']);
     }
 
     if (isset($infos['smsMessage'])) {

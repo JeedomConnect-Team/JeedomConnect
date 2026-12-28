@@ -12,7 +12,8 @@ function setNotifModalData(options) {
     items.push(nameHtml);
 
 
-    if (platformOs == 'android') {
+    const isComputer = ['windows', 'macos', 'linux'].includes(platformOs);
+    if (platformOs == 'android' || isComputer) {
         //Channel
         var channelValue = notif ? notif.channel : '';
         var channelsHtml = `<li><div class='form-group'>
@@ -48,7 +49,8 @@ function setNotifModalData(options) {
     </div></div></div></li>`;
 
         items.push(ongoingHtml);
-    } else {
+    }
+    if (platformOs != 'android') {
         //Critical alert
         var criticalValue = notif ? notif.critical ? "checked" : "" : "";
         var criticalHtml = `<li><div class='form-group'>

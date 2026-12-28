@@ -22,6 +22,7 @@ require_once dirname(__FILE__) . '/../../../../core/php/core.inc.php';
 require_once dirname(__FILE__) . '/JeedomConnectWidget.class.php';
 require_once dirname(__FILE__) . '/JeedomConnectWidgetLink.class.php';
 require_once dirname(__FILE__) . '/JeedomConnectActions.class.php';
+require_once dirname(__FILE__) . '/JeedomConnectComputer.class.php';
 require_once dirname(__FILE__) . '/JeedomConnectUtils.class.php';
 require_once dirname(__FILE__) . '/JeedomConnectLogs.class.php';
 require_once dirname(__FILE__) . '/JeedomConnectDeviceControl.class.php';
@@ -2052,6 +2053,8 @@ class JeedomConnect extends eqLogic {
 	}
 
 	public function registerDevice($id, $name) {
+		// what waited for the former one
+		if ($this->getConfiguration('deviceId') != $id) JeedomConnectComputer::clear($this->getLogicalId());
 		$this->setConfiguration('deviceId', $id);
 		$this->setConfiguration('deviceName', $name);
 		$this->save(true);
@@ -2069,15 +2072,45 @@ class JeedomConnect extends eqLogic {
 		$this->save(true);
 	}
 
+	/** Windows, Mac, Linux */
+	public function isComputer() {
+		return JeedomConnectComputer::isComputer($this->getConfiguration('platformOs'));
+	}
+
+	/**
+	 * Action done by the app: by its connection, else by a push (Android), else kept a few minutes (computer).
+	 *
+	 * @param array $payload
+	 * @param cmd $cmd
+	 * @param boolean $pushOnly never by the connection of a phone
+	 */
+	public function sendAction($payload, $cmd, $pushOnly = false) {
+		if ($this->isComputer()) {
+			JeedomConnectComputer::add($this, 'ACTIONS', $payload);
+		} elseif (!$pushOnly && $this->isConnected()) {
+			JeedomConnectActions::addAction($payload, $this->getLogicalId());
+		} elseif ($this->getConfiguration('platformOs') == 'android') {
+			$this->sendNotif($cmd->getLogicalId(), array('type' => 'ACTIONS', 'payload' => $payload), $cmd->getId());
+		}
+	}
+
 	public function sendNotif($notifId, $data, $cmdId = null) {
-		$hasPhone = $this->getConfiguration('token') != null;
-		if (!$hasPhone && !JeedomConnectCar::hasCarTokens($this)) {
+		$isComputer = $this->isComputer();
+		if ($isComputer && $data["type"] != "DISPLAY_NOTIF") {
+			JeedomConnectComputer::add($this, $data["type"], $data["payload"]);
+			return;
+		}
+
+		$hasPhone = !$isComputer && $this->getConfiguration('token') != null;
+		$hasCar = JeedomConnectCar::hasCarTokens($this);
+		if (!$hasPhone && !$hasCar && !$isComputer) {
 			JCLog::info("No token defined. Please connect your device first");
 			return;
 		}
 
-		$binPath = self::getSendNotifBinPath();
-		if (!file_exists($binPath)) {
+		// not needed by a computer
+		$binPath = ($isComputer && !$hasCar) ? '' : self::getSendNotifBinPath();
+		if (!$isComputer && !file_exists($binPath)) {
 			throw new Exception("Impossible d'envoyer des notifications - bin introuvable");
 		}
 
@@ -2111,11 +2144,16 @@ class JeedomConnect extends eqLogic {
 		$postData["data"] = $data;
 
 		// Android Automotive apps signed in with this equipment: notifications marked "Dans la voiture"
-		if ($data["type"] == "DISPLAY_NOTIF" && !empty($data["payload"]["car"]) && JeedomConnectCar::hasCarTokens($this)) {
+		if ($data["type"] == "DISPLAY_NOTIF" && !empty($data["payload"]["car"]) && $hasCar && file_exists($binPath)) {
 			if (!is_executable($binPath)) {
 				chmod($binPath, 0555);
 			}
 			JeedomConnectCar::sendNotif($this, $binPath, $data);
+		}
+		if ($isComputer) {
+			JCLog::info("Notification for the computer " . (is_null($cmdId) ? '' : "to [" . $cmdId . "] ") . json_encode($data));
+			JeedomConnectComputer::add($this, $data["type"], $data["payload"]);
+			return;
 		}
 		if (!$hasPhone) {
 			JCLog::info("No phone token defined, notification only sent to the car");
@@ -2659,6 +2697,7 @@ class JeedomConnect extends eqLogic {
 		foreach ($allKey as $item) {
 			config::remove($item['key'], 'JeedomConnect');
 		}
+		JeedomConnectComputer::clear($apiKey);
 	}
 
 	public function postRemove() {
@@ -2667,6 +2706,8 @@ class JeedomConnect extends eqLogic {
 	public function createCommands(string $type) {
 		$configFile = JeedomConnectUtils::getFileContent(self::$_plugin_config_dir . '/params.json');
 		$dict = $configFile['dictionary'];
+		// the same commands on Windows, Mac and Linux
+		if (JeedomConnectComputer::isComputer($type)) $type = 'computer';
 		try {
 			if (isset($configFile['cmds'][$type])) {
 				$this->createCommandsFromConfigFile($configFile['cmds'][$type], $dict);
@@ -3525,11 +3566,7 @@ class JeedomConnectCmd extends cmd {
 					'action' => 'toaster',
 					'message' => $_options['message']
 				);
-				if ($eqLogic->isConnected()) {
-					JeedomConnectActions::addAction($payload, $eqLogic->getLogicalId());
-				} elseif ($eqLogic->getConfiguration('platformOs') == 'android') {
-					$eqLogic->sendNotif($this->getLogicalId(), array('type' => 'ACTIONS', 'payload' => $payload), $this->getId());
-				}
+				$eqLogic->sendAction($payload, $this);
 				break;
 
 			case 'launchApp':
@@ -3541,11 +3578,7 @@ class JeedomConnectCmd extends cmd {
 					'action' => 'launchApp',
 					'packageName' => $_options['message']
 				);
-				if ($eqLogic->isConnected()) {
-					JeedomConnectActions::addAction($payload, $eqLogic->getLogicalId());
-				} elseif ($eqLogic->getConfiguration('platformOs') == 'android') {
-					$eqLogic->sendNotif($this->getLogicalId(), array('type' => 'ACTIONS', 'payload' => $payload), $this->getId());
-				}
+				$eqLogic->sendAction($payload, $this);
 				break;
 
 			case 'shellExec':
@@ -3557,42 +3590,28 @@ class JeedomConnectCmd extends cmd {
 					'action' => 'shellExec',
 					'cmd' => $_options['message']
 				);
-				if ($eqLogic->isConnected()) {
-					JeedomConnectActions::addAction($payload, $eqLogic->getLogicalId());
-				} elseif ($eqLogic->getConfiguration('platformOs') == 'android') {
-					$eqLogic->sendNotif($this->getLogicalId(), array('type' => 'ACTIONS', 'payload' => $payload), $this->getId());
-				}
+				$eqLogic->sendAction($payload, $this);
 				break;
 
 			case 'screenOn':
 				$payload = array(
 					'action' => 'screenOn'
 				);
-				if ($eqLogic->isConnected()) {
-					JeedomConnectActions::addAction($payload, $eqLogic->getLogicalId());
-				} elseif ($eqLogic->getConfiguration('platformOs') == 'android') {
-					$eqLogic->sendNotif($this->getLogicalId(), array('type' => 'ACTIONS', 'payload' => $payload), $this->getId());
-				}
+				$eqLogic->sendAction($payload, $this);
 				break;
 
 			case 'screenOff':
 				$payload = array(
 					'action' => 'screenOff'
 				);
-				if ($eqLogic->isConnected()) {
-					JeedomConnectActions::addAction($payload, $eqLogic->getLogicalId());
-				} elseif ($eqLogic->getConfiguration('platformOs') == 'android') {
-					$eqLogic->sendNotif($this->getLogicalId(), array('type' => 'ACTIONS', 'payload' => $payload), $this->getId());
-				}
+				$eqLogic->sendAction($payload, $this);
 				break;
 
 			case 'getDeviceInfos':
 				$payload = array(
 					'action' => 'getDeviceInfos'
 				);
-				if ($eqLogic->getConfiguration('platformOs') == 'android') {
-					$eqLogic->sendNotif($this->getLogicalId(), array('type' => 'ACTIONS', 'payload' => $payload), $this->getId());
-				}
+				$eqLogic->sendAction($payload, $this, true);
 				break;
 
 			case 'eraseData':
@@ -3607,9 +3626,7 @@ class JeedomConnectCmd extends cmd {
 				$payload = array(
 					'action' => 'eraseData'
 				);
-				if ($eqLogic->getConfiguration('platformOs') == 'android') {
-					$eqLogic->sendNotif($this->getLogicalId(), array('type' => 'ACTIONS', 'payload' => $payload), $this->getId());
-				}
+				$eqLogic->sendAction($payload, $this, true);
 				break;
 
 			case 'play_sound':
@@ -3621,11 +3638,7 @@ class JeedomConnectCmd extends cmd {
 					'action' => 'playSound',
 					'sound' => $_options['message']
 				);
-				if ($eqLogic->isConnected()) {
-					JeedomConnectActions::addAction($payload, $eqLogic->getLogicalId());
-				} elseif ($eqLogic->getConfiguration('platformOs') == 'android') {
-					$eqLogic->sendNotif($this->getLogicalId(), array('type' => 'ACTIONS', 'payload' => $payload), $this->getId());
-				}
+				$eqLogic->sendAction($payload, $this);
 				break;
 
 			case 'ringerMode':
@@ -3639,11 +3652,7 @@ class JeedomConnectCmd extends cmd {
 					'mode' => $_options['title']
 				);
 
-				if ($eqLogic->isConnected()) {
-					JeedomConnectActions::addAction($payload, $eqLogic->getLogicalId());
-				} elseif ($eqLogic->getConfiguration('platformOs') == 'android') {
-					$eqLogic->sendNotif($this->getLogicalId(), array('type' => 'ACTIONS', 'payload' => $payload), $this->getId());
-				}
+				$eqLogic->sendAction($payload, $this);
 
 				break;
 
@@ -3658,11 +3667,7 @@ class JeedomConnectCmd extends cmd {
 					'mode' => $_options['title']
 				);
 
-				if ($eqLogic->isConnected()) {
-					JeedomConnectActions::addAction($payload, $eqLogic->getLogicalId());
-				} elseif ($eqLogic->getConfiguration('platformOs') == 'android') {
-					$eqLogic->sendNotif($this->getLogicalId(), array('type' => 'ACTIONS', 'payload' => $payload), $this->getId());
-				}
+				$eqLogic->sendAction($payload, $this);
 
 				break;
 
@@ -3681,14 +3686,10 @@ class JeedomConnectCmd extends cmd {
 				$payload = array(
 					'action' => 'setVolume',
 					'volume' => intval($_options['message']),
-					'type' => $_options['title']
+					'type' => $_options['title'] ?? null
 				);
 
-				if ($eqLogic->isConnected()) {
-					JeedomConnectActions::addAction($payload, $eqLogic->getLogicalId());
-				} elseif ($eqLogic->getConfiguration('platformOs') == 'android') {
-					$eqLogic->sendNotif($this->getLogicalId(), array('type' => 'ACTIONS', 'payload' => $payload), $this->getId());
-				}
+				$eqLogic->sendAction($payload, $this);
 				break;
 
 			case 'tts':
@@ -3707,11 +3708,7 @@ class JeedomConnectCmd extends cmd {
 					'message' => $_options['message'],
 					'volume' => $_options['title']
 				);
-				if ($eqLogic->isConnected()) {
-					JeedomConnectActions::addAction($payload, $eqLogic->getLogicalId());
-				} elseif ($eqLogic->getConfiguration('platformOs') == 'android') {
-					$eqLogic->sendNotif($this->getLogicalId(), array('type' => 'ACTIONS', 'payload' => $payload), $this->getId());
-				}
+				$eqLogic->sendAction($payload, $this);
 				break;
 
 			case 'unlink':
@@ -3865,11 +3862,7 @@ class JeedomConnectCmd extends cmd {
 				);
 
 				// JCLog::debug( 'payload sent ' . json_encode($payload));
-				if ($eqLogic->isConnected()) {
-					JeedomConnectActions::addAction($payload, $eqLogic->getLogicalId());
-				} elseif ($eqLogic->getConfiguration('platformOs') == 'android') {
-					$eqLogic->sendNotif($this->getLogicalId(), array('type' => 'ACTIONS', 'payload' => $payload), $this->getId());
-				}
+				$eqLogic->sendAction($payload, $this);
 				break;
 
 			case 'remove_custo':
@@ -3927,11 +3920,7 @@ class JeedomConnectCmd extends cmd {
 				);
 
 				// JCLog::debug('payload sent ' . json_encode($payload), '_test')
-				if ($eqLogic->isConnected()) {
-					JeedomConnectActions::addAction($payload, $eqLogic->getLogicalId());
-				} elseif ($eqLogic->getConfiguration('platformOs') == 'android') {
-					$eqLogic->sendNotif($this->getLogicalId(), array('type' => 'ACTIONS', 'payload' => $payload), $this->getId());
-				}
+				$eqLogic->sendAction($payload, $this);
 				break;
 
 			case JeedomConnect::SESSION_CMD:
