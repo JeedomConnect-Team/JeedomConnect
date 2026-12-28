@@ -776,6 +776,11 @@ class apiHelper {
           break;
 
         case 'ADD_AUTOMATION':
+          $trigger = $param['automation']['triggers'][0] ?? array();
+          if (($trigger['type'] ?? '') == 'event' && count(JeedomConnectUtils::getCmdIdFromText($trigger['options']['event'] ?? '')) == 0) {
+            // nothing would ever start it: refused, instead of announced as saved
+            return self::raiseException(__('Programmation non enregistrée : sa condition doit contenir au moins une commande', __FILE__));
+          }
           $result = JeedomConnectAutomations::addAutomation($eqLogic->getId(), $param['automation'] ?? null);
           return JeedomConnectUtils::addTypeInPayload($result, 'SET_AUTOMATIONS');
           break;
@@ -2171,13 +2176,14 @@ class apiHelper {
     $index = $curGroup['index'];
     $maxId = 999000;
 
+    // the group takes the place `index`: the element that holds it moves too
     foreach ($curConfig['payload']['widgets'] as $i => $widget) {
-      if ($widget['parentId'] == $parentId && $widget['index'] > $index) {
+      if ($widget['parentId'] == $parentId && $widget['index'] >= $index) {
         $curConfig['payload']['widgets'][$i]['index'] += 1;
       }
     }
     foreach ($curConfig['payload']['groups'] as $i => $group) {
-      if ($group['parentId'] == $parentId && $group['index'] > $index) {
+      if ($group['parentId'] == $parentId && $group['index'] >= $index) {
         $curConfig['payload']['groups'][$i]['index'] += 1;
       }
       if ($group['id'] >= $maxId) {
@@ -2568,6 +2574,7 @@ class apiHelper {
     }
     $curConfig = self::readConfig($eqLogic);
     $curConfig['idCounter'] = $idCounter;
+    $removedGroups = array();
 
     foreach ($rootData as $element) {
       $type = 'groups';
@@ -2598,6 +2605,9 @@ class apiHelper {
       if ($element['index'] < 0) {
         if ($oldWidgetIndex !== false) {
           unset($curConfig['payload'][$type][$oldWidgetIndex]);
+          if ($type == 'groups') {
+            $removedGroups[] = $element['id'];
+          }
         }
       } else {
         if ($oldWidgetIndex !== false) { //update element
@@ -2607,6 +2617,14 @@ class apiHelper {
         }
       }
       $curConfig['payload'][$type] = array_values($curConfig['payload'][$type]);
+    }
+
+    // the widgets still in a removed group go with it, like removeGroup (those moved elsewhere have
+    // their new parent by now)
+    if (count($removedGroups) > 0) {
+      $curConfig['payload']['widgets'] = array_values(array_filter($curConfig['payload']['widgets'], function ($widget) use ($removedGroups) {
+        return !isset($widget['parentId']) || !in_array($widget['parentId'], $removedGroups);
+      }));
     }
 
     $eqLogic->saveConfig($curConfig);

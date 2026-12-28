@@ -3672,7 +3672,8 @@ class JeedomConnectCmd extends cmd {
 					return;
 				}
 
-				if (empty($_options['message'])) {
+				// 0 is a volume, not an empty field
+				if (trim(strval($_options['message'] ?? '')) === '') {
 					JCLog::error('Empty field "' . $this->getDisplay('message_placeholder', 'Message') . '" [cmdId : ' . $this->getId() . ']');
 					return;
 				}
