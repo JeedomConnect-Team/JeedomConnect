@@ -3670,10 +3670,10 @@ class apiHelper {
       self::saveBatteryEquipment($eqLogic, $infos['batteryLevel']);
     }
     if (isset($infos['ipAddress'])) {
-      $eqLogic->checkAndUpdateCmd('ipAddress', $infos['ipAddress']);
+      $eqLogic->updateOnChange('ipAddress', $infos['ipAddress']);
     }
     if (isset($infos['ssid'])) {
-      $eqLogic->checkAndUpdateCmd('ssid', $infos['ssid']);
+      $eqLogic->updateOnChange('ssid', $infos['ssid']);
     }
     if (isset($infos['wifiEnabled'])) {
       $eqLogic->checkAndUpdateCmd('wifiEnabled', $infos['wifiEnabled'] ? 1 : 0);
@@ -3689,11 +3689,10 @@ class apiHelper {
     }
     if (isset($infos['nextAlarm']) && is_numeric($infos['nextAlarm'])) {
       $eqLogic->checkAndUpdateCmd('nextAlarm', floor(intval($infos['nextAlarm'] / 1000)));
-      $eqLogic->checkAndUpdateCmd('nextAlarmPackage', $infos['alarmPackage'] ?? '');
     } else {
       $eqLogic->checkAndUpdateCmd('nextAlarm', -1);
-      $eqLogic->checkAndUpdateCmd('nextAlarmPackage', $infos['alarmPackage'] ?? '');
     }
+    $eqLogic->updateOnChange('nextAlarmPackage', $infos['alarmPackage'] ?? '');
 
     if (isset($infos['alarmFiltered']) && $infos['alarmFiltered']) {
       JCLog::debug("La prochaine Alarme est émise par un package que vous n'avez pas filtré [" . ($infos['alarmPackage'] ?? 'N/A') . "], elle n'est donc pas retenue");
@@ -3867,7 +3866,7 @@ class apiHelper {
     }
 
     JCLog::debug("Final volume set to => " . $volumeFinal);
-    $cmdInfoVolume->event($volumeFinal);
+    $eqLogic->updateOnChange('volume', $volumeFinal);
     return;
   }
 }

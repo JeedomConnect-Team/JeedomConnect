@@ -2308,8 +2308,9 @@ class JeedomConnect extends eqLogic {
 	}
 
 	/**
-	 * Location sent by the phone (GEOLOC). Every value received goes into the history of its command
-	 * (if historized), but the commands and the zones only follow what really is the current position :
+	 * Location sent by the phone (GEOLOC). Every position received goes into the history of its command
+	 * (if historized; activity, battery and current zone : their changes only), but the commands and the
+	 * zones only follow what really is the current position :
 	 *  - position already old when the phone recorded it (cached by the system, the SDK may send it when
 	 *    the app is started in background), older than the last one applied, or not accurate enough :
 	 *    history only
@@ -2382,8 +2383,32 @@ class JeedomConnect extends eqLogic {
 
 		// activity & battery : don't depend on the accuracy of the position
 		$mode = $isOutdated ? 'history' : ($isLate ? 'silent' : 'event');
-		if ($activity != '') $this->setLocationCmd('activity', $activity, $fixTs, $mode);
-		if ($level > -1) $this->setLocationCmd('battery', $level * 100, $fixTs, $mode);
+		if ($activity != '') $this->setLocationCmd('activity', $activity, $fixTs, $mode, true);
+		if ($level > -1) $this->setLocationCmd('battery', $level * 100, $fixTs, $mode, true);
+	}
+
+	/**
+	 * Updates an info command only if its value changes. cmd::event() adds a point to the history for a
+	 * repeated value too, and checkAndUpdateCmd() takes an empty value for a new one each time (scenarios
+	 * triggered). A command set to repeat its values in Jeedom still does.
+	 *
+	 * @param string $logicalId
+	 * @param mixed $value
+	 * @param string|null $date time of the value, null = now
+	 * @return void
+	 */
+	public function updateOnChange($logicalId, $value, $date = null) {
+		$cmd = $this->getCmd('info', $logicalId);
+		if (!is_object($cmd) || $this->getIsEnable() == 0) return;
+
+		$isSame = (string) $cmd->execCmd() === (string) $cmd->formatValue($value);
+		if (!$isSame || $cmd->getConfiguration('repeatEventManagement', 'never') == 'always') {
+			$cmd->event($value, $date);
+			return;
+		}
+		$date = $date ?? date('Y-m-d H:i:s');
+		$cmd->setCache('collectDate', $date);
+		$this->setStatus(array('lastCommunication' => $date, 'timeout' => 0));
 	}
 
 	/**
@@ -2421,24 +2446,27 @@ class JeedomConnect extends eqLogic {
 	 * @param mixed $value
 	 * @param int $ts time of the value
 	 * @param string $mode event = normal update, silent = no scenario / listener triggered, history = history only
+	 * @param bool $onlyChanges the history only holds the changes. A value older than the current one is then
+	 *  left out: it would be read as the state until the next change
 	 * @return void
 	 */
-	private function setLocationCmd($logicalId, $value, $ts, $mode) {
+	private function setLocationCmd($logicalId, $value, $ts, $mode, $onlyChanges = false) {
 		$cmd = $this->getCmd(null, $logicalId);
 		if (!is_object($cmd)) return;
 
 		$date = date('Y-m-d H:i:s', $ts);
 		if ($mode == 'event') {
-			$cmd->event($value, $date);
+			$onlyChanges ? $this->updateOnChange($logicalId, $value, $date) : $cmd->event($value, $date);
 			return;
 		}
 
-		$cmd->addHistoryValue($value, $date);
+		if (!$onlyChanges) $cmd->addHistoryValue($value, $date);
 		if ($mode != 'silent') return;
 
 		$current = $cmd->execCmd();
 		$lastDate = $cmd->getCollectDate();
 		if ($current !== '' && $lastDate != '' && strtotime($lastDate) > $ts) return; // updated since, e.g. battery
+		if ($onlyChanges && (string) $current !== (string) $cmd->formatValue($value)) $cmd->addHistoryValue($value, $date);
 
 		$valueDate = ($current == $value) ? $cmd->getValueDate() : $date;
 		$cmd->setCache(array('value' => $value, 'collectDate' => $date, 'valueDate' => $valueDate));
@@ -2512,10 +2540,7 @@ class JeedomConnect extends eqLogic {
 		if ($usePosition) $this->setCache('geolocZonesTs', $fixTs);
 		if (!$updated) return;
 
-		$zoneTxt = cmd::byEqLogicIdAndLogicalId($this->getId(), 'currentGeolocTxt');
-		if (is_object($zoneTxt)) {
-			!is_null($zoneFound) ? $zoneTxt->event($zoneFound) : $zoneTxt->event(__('Hors zone', __FILE__));
-		}
+		$this->updateOnChange('currentGeolocTxt', $zoneFound ?? __('Hors zone', __FILE__));
 	}
 
 	public function preInsert() {

@@ -302,6 +302,9 @@
                 "type": "info",
                 "subtype": "string",
                 "isVisible": 1,
+                "configuration": {
+                    "repeatEventManagement": "always"
+                },
                 "order": 14
             },
             {
