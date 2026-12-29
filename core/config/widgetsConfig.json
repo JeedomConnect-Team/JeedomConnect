@@ -10480,7 +10480,7 @@
 				},
 				{
 					"id": "eventInfo",
-					"name": "Commande à metre à jour",
+					"name": "Commande à mettre à jour",
 					"category": "cmd",
 					"type": "info",
 					"description": "Commande info à mettre à jour"
