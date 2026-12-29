@@ -224,7 +224,7 @@ class JeedomConnectAutomations {
             $event = $trigger["options"]["event"];
             $cmds = JeedomConnectUtils::getCmdIdFromText($event);
 
-            // listener saved before 1.31.3: it may still follow the commands of a former condition
+            // listener saved before 2.0.0: it may still follow the commands of a former condition
             if (isset($options["event_id"]) && !in_array($options["event_id"], $cmds)) {
                 return;
             }
