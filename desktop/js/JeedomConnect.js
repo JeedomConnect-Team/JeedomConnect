@@ -789,6 +789,10 @@ $('.eqLogicAction[data-action=showStreamingServices]').off('click').on('click', 
   $('#streamingServicesModal').load('index.php?v=d&plugin=JeedomConnect&modal=streamingServices.JeedomConnect').dialog('open');
 })
 
+$('.eqLogicAction[data-action=downloadApp]').off('click').on('click', function () {
+  window.open('https://jeedomconnect-team.github.io/jc-doc/download', '_blank', 'noopener');
+})
+
 $('.eqLogicAction[data-action=showCommunity]').off('click').on('click', function () {
   showCommunity($('.txtInfoPlugin').html())
 

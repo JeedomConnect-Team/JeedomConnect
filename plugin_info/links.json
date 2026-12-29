@@ -46,13 +46,13 @@
         "index": 7,
         "img": "/var/www/html/plugins/JeedomConnect/docs/resources/copyright.webp",
         "title": "Licence",
-        "link": "https://jeedomconnect-team.github.io/JeedomConnectDoc/fr_FR/license.html"
+        "link": "https://jeedomconnect-team.github.io/jc-doc/license"
     },
     {
         "id": "privacy",
         "index": 8,
         "img": "/var/www/html/plugins/JeedomConnect/docs/resources/privacy.png",
         "title": "Privacy Policy",
-        "link": "http://jeedomconnect-team.github.io/JeedomConnectDoc/en_EN/privacy"
+        "link": "https://jeedomconnect-team.github.io/jc-doc/privacy"
     }
 ]

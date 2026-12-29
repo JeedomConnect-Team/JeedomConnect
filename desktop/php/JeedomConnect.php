@@ -216,6 +216,12 @@ $jsClickCommunityPost = 'createCommunityPostJC';
 						<span style="color:var(--txt-color)">{{Services de streaming}}</span>
 					</div>
 
+					<div class="cursor eqLogicAction logoSecondary" data-action="downloadApp" style="color:rgb(27,161,242);">
+						<i class="fas fa-download"></i>
+						<br>
+						<span style="color:var(--txt-color)">{{Télécharger l'application}}</span>
+					</div>
+
 					<?php if ($hasErrorPage || $hasWarningPage) { ?>
 						<div class="cursor eqLogicAction" data-action="showError" style="<?= $hasErrorPage ? 'color:red;' : 'color:orange;' ?>">
 							<i class="fas fa-exclamation-circle"></i>
