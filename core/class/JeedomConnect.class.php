@@ -320,7 +320,16 @@ class JeedomConnect extends eqLogic {
 			throw new Exception("Le démon n'est pas démarré");
 		}
 		$params['jeedomApiKey'] = jeedom::getApiKey(__CLASS__);
-		$payLoad = json_encode($params);
+		// one invalid character in a single value (text cut by a device...) used to make json_encode answer
+		// false: an empty message was sent, which stopped the daemon (forum 152804)
+		$payLoad = json_encode($params, JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR);
+		if (json_last_error() !== JSON_ERROR_NONE) {
+			JCLog::warning('Message ' . ($params['type'] ?? '?') . ' for the daemon: ' . json_last_error_msg());
+		}
+		if (!is_string($payLoad) || $payLoad === '') {
+			JCLog::error('Message ' . ($params['type'] ?? '?') . ' not sent to the daemon, it could not be encoded');
+			return;
+		}
 		$socket = socket_create(AF_INET, SOCK_STREAM, 0);
 		socket_connect($socket, '127.0.0.1', config::byKey('socketport', __CLASS__, '58090')); //port par défaut de votre plugin à modifier
 		socket_write($socket, $payLoad, strlen($payLoad));

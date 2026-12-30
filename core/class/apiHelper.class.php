@@ -2867,6 +2867,8 @@ class apiHelper {
     );
 
     foreach ($events['result'] as $event) {
+      // the core stores an event without its data when a value can't be encoded (invalid characters)
+      if (!is_array($event['option'] ?? null)) continue;
       if ($event['name'] == 'jeeObject::summary::update') {
         $item = $event['option'];
         $item['object_id'] = (string)$item['object_id'];

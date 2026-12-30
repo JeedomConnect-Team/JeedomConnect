@@ -1129,6 +1129,23 @@ class JeedomConnectUtils {
         return (!$withType) ? $payload : self::addTypeInPayload($payload, $returnType);
     }
 
+    /**
+     * Value of a command that can be sent to the app: invalid UTF-8 characters are replaced (a single
+     * one made the whole answer impossible to encode) and the command is named in the log
+     *
+     * @param mixed $value
+     * @param int|string $cmdId
+     * @return mixed
+     */
+    public static function validCmdValue($value, $cmdId) {
+        if (!is_string($value) || mb_check_encoding($value, 'UTF-8')) return $value;
+
+        $cmd = cmd::byId($cmdId);
+        JCLog::warning('Invalid characters (not UTF-8) in the value of the command '
+            . (is_object($cmd) ? $cmd->getHumanName() : '') . ' [' . $cmdId . '], replaced');
+        return mb_convert_encoding($value, 'UTF-8', 'UTF-8');
+    }
+
     public static function getCmdInfoDataDetails($cmdId) {
         $cmd = cmd::byId($cmdId);
         if (!is_object($cmd)) return null;
@@ -1137,7 +1154,7 @@ class JeedomConnectUtils {
 
         $cmd_info = array(
             'id' => (string) $cmd->getId(),
-            'value' => $state['value'],
+            'value' => self::validCmdValue($state['value'], $cmdId),
             'modified' => strtotime($state['valueDate']),
             'collectDate' => strtotime($state['collectDate']),
             'history' => self::getHistoryValueInfo($cmd->getId())
@@ -1152,7 +1169,7 @@ class JeedomConnectUtils {
         foreach ($cmdIds as $cmdId) {
             $cmd = cmd::byId($cmdId);
             if (is_object($cmd)) {
-                $data[$cmdId] = $cmd->execCmd();
+                $data[$cmdId] = self::validCmdValue($cmd->execCmd(), $cmdId);
             }
         }
         return array('data' => $data);
