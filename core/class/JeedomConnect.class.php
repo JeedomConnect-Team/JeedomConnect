@@ -3242,6 +3242,21 @@ class JeedomConnect extends eqLogic {
 		return user::byId($this->getConfiguration('userId'));
 	}
 
+	/**
+	 * User signed in on the app, who may not be the one of the equipment (an administrator on the equipment of
+	 * somebody else). Known since its last connection (CONNECT), else the user of the equipment.
+	 */
+	public function getAppUser() {
+		$userId = $this->getConfiguration('connectedUserId');
+		return $userId != '' ? user::byId($userId) : $this->getUser();
+	}
+
+	/** Same rule as the app (userProfil), checked again here: see apiHelper::$_adminMethods */
+	public function isAppAdmin() {
+		$user = $this->getAppUser();
+		return is_object($user) && $user->getEnable() == 1 && $user->getProfils() == 'admin';
+	}
+
 	public function getUserProfile($isAdmin = false) {
 		$user = $this->getUser();
 		if (is_object($user)) {

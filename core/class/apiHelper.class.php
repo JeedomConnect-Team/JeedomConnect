@@ -23,6 +23,22 @@ class apiHelper {
   public static $_skipLog = array('GET_EVENTS', 'GET_LOG', 'SET_FACE_DETECTED', 'GET_CAR_EVENTS');
 
   /**
+   * Only for the administrators (JeedomConnect::isAppAdmin): what changes Jeedom, the plugin or the widgets of
+   * everybody. The app doesn't offer them to the others. The menus and the content of the equipment itself are
+   * open to its user, on purpose.
+   */
+  private static $_adminMethods = array(
+    // Jeedom and its plugins
+    'DO_PLUGIN_UPDATE', 'DAEMON_PLUGIN_RESTART', 'DAEMON_PLUGIN_STOP', 'REMOVE_JEEDOM_MESSAGE', 'RESET_BATERY', 'SC_SET_ACTIVE',
+    // widgets shared by all the equipments
+    'SET_WIDGET', 'ADD_GLOBAL_WIDGETS', 'REMOVE_GLOBAL_WIDGET', 'FRIGATE_TEST_CONNECTION',
+    // sessions, configuration of another equipment
+    'ADD_SESSION', 'RENAME_SESSION', 'REMOVE_SESSION', 'COPY_CONFIG',
+    // video relay, common to the whole Jeedom
+    'SET_TURN_MODE', 'START_MANAGED_TRIAL', 'SET_CLOUDFLARE_TURN_CONFIG', 'RESTART_GO2RTC'
+  );
+
+  /**
    * Dispatch API call
    * @param string $type 'API' | 'WS'
    * @param string $method one of the API methods
@@ -52,6 +68,10 @@ class apiHelper {
     try {
       if (is_object($eqLogic) && !$eqLogic->getIsEnable()) {
         return array('type' => 'EQUIPMENT_DISABLE');
+      }
+
+      if (in_array($method, self::$_adminMethods, true) && !(is_object($eqLogic) && $eqLogic->isAppAdmin())) {
+        return self::raiseException(__('Action réservée aux administrateurs', __FILE__));
       }
 
       switch ($method) {
@@ -86,6 +106,10 @@ class apiHelper {
           break;
 
         case 'DETACH_EQUIPEMENT':
+          // its own equipment: asked at sign-in, with the key of the equipment taken over
+          if (strval($param['eqId'] ?? '') !== $eqLogic->getLogicalId() && !$eqLogic->isAppAdmin()) {
+            return self::raiseException(__('Action réservée aux administrateurs', __FILE__));
+          }
           $result = self::detachEquipement($param['eqId']);
           return $result;
           break;
@@ -113,7 +137,6 @@ class apiHelper {
           break;
 
         case 'SC_SET_ACTIVE':
-          if (!$eqLogic->getUserProfile(true)) return self::raiseException('Vous devez être admin pour activer ou désactiver un scénario');
           self::setActiveSc($param['id'], $param['active']);
           return null;
           break;
@@ -173,19 +196,16 @@ class apiHelper {
           break;
 
         case 'ADD_SESSION':
-          if (!$eqLogic->getUserProfile(true)) return self::raiseException('Vous devez être admin pour gérer les sessions');
           $eqLogic->addSession($param['name'] ?? '', $param['from'] ?? null);
           return JeedomConnectUtils::addTypeInPayload(self::getSessionsPayload($eqLogic), 'SET_SESSIONS');
           break;
 
         case 'RENAME_SESSION':
-          if (!$eqLogic->getUserProfile(true)) return self::raiseException('Vous devez être admin pour gérer les sessions');
           $eqLogic->renameSession($param['session'] ?? null, $param['name'] ?? '');
           return JeedomConnectUtils::addTypeInPayload(self::getSessionsPayload($eqLogic), 'SET_SESSIONS');
           break;
 
         case 'REMOVE_SESSION':
-          if (!$eqLogic->getUserProfile(true)) return self::raiseException('Vous devez être admin pour gérer les sessions');
           $eqLogic->removeSession($param['session'] ?? null);
           return JeedomConnectUtils::addTypeInPayload(self::getSessionsPayload($eqLogic), 'SET_SESSIONS');
           break;
@@ -738,6 +758,7 @@ class apiHelper {
           break;
 
         case 'COPY_CONFIG':
+          if (!is_object(JeedomConnect::byConfigKey($param['from'] ?? ''))) return self::raiseException(__('Configuration à copier introuvable', __FILE__));
           JeedomConnectUtils::copyConfig($param['from'], $param['to'], $param['withCustom']);
           return null;
           break;
@@ -3713,10 +3734,8 @@ class apiHelper {
   private static function getLog($eqLogic, $type, $id, $withType = true) {
     $returnType = 'SET_LOG';
 
-    // same rule as getLogAllowed, that the app follows to show its buttons: the user signed in on the app,
-    // who may not be the one of the equipment (connectedUserId: absent until the first connection)
-    $user = is_object($eqLogic) ? user::byId($eqLogic->getConfiguration('connectedUserId', $eqLogic->getConfiguration('userId'))) : null;
-    $isAllowed = is_object($user) && $user->getEnable() == 1 && $user->getProfils() == 'admin';
+    // same rule as getLogAllowed, that the app follows to show its buttons
+    $isAllowed = is_object($eqLogic) && $eqLogic->isAppAdmin();
 
     $logRootDir = realpath(__DIR__ . '/../../../../log');
     $id = is_scalar($id) ? strval($id) : '';

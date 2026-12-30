@@ -318,7 +318,7 @@ class JeedomConnectCalendar {
      */
     public static function assertCanEdit($eqLogic, $userHash) {
         $user = is_string($userHash) && $userHash !== '' ? user::byHash($userHash) : null;
-        if (!is_object($user)) $user = $eqLogic->getUser();
+        if (!is_object($user)) $user = $eqLogic->getAppUser();
         if (!is_object($user) || $user->getEnable() != 1 || $user->getProfils() != 'admin') {
             throw new Exception(__('Seul un administrateur peut modifier les agendas', __FILE__));
         }
