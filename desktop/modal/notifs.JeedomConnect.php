@@ -40,7 +40,7 @@ include_file('desktop', 'md/css/materialdesignicons', 'css', 'JeedomConnect');
   <div id="widgetNotifContainer" class="col-sm-12">
 
     <div id="detailMenu" class="col-sm-2 " style="margin-right: 20px;">
-      <legend> {{Notifications Jeedom Connect}}</legend>
+      <legend> {{Notifications JeeConnect}}</legend>
       <div class="tab fixed">
         <?php
         if ($eqLogic->getConfiguration('platformOs') == 'android' || $eqLogic->isComputer()) {

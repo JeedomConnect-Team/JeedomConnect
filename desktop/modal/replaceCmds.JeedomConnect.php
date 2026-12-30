@@ -23,7 +23,7 @@ if (!isConnect('admin')) {
 <div id="jc-replace" style="padding:0 10px;">
   <div style="display:none;" id="jc-replace-alert"></div>
   <div class="alert alert-info" style="margin-top:5px;">
-    {{Remplace des commandes dans tous les widgets Jeedom Connect, y compris leurs personnalisations faites dans l'application (infos supplémentaires, badges, couleurs). L'outil « Remplacer » de Jeedom ne modifie pas les widgets Jeedom Connect. Les appareils reçoivent ensuite la nouvelle configuration.}}
+    {{Remplace des commandes dans tous les widgets JeeConnect, y compris leurs personnalisations faites dans l'application (infos supplémentaires, badges, couleurs). L'outil « Remplacer » de Jeedom ne modifie pas les widgets JeeConnect. Les appareils reçoivent ensuite la nouvelle configuration.}}
     <br>{{Pour annuler, faites le remplacement inverse.}}
   </div>
 

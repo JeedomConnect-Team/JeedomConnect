@@ -458,8 +458,8 @@ class Go2rtc {
 	 */
 	private static function notifyManagedTurnIssue($code, $fallbackMsg) {
 		$messages = array(
-			'subscription_inactive' => __("Votre abonnement JeedomConnect Cloud TURN est inactif, résilié ou expiré. Le mode caméra hors LAN payant est bloqué - abonnez-vous depuis l'application (Préférences > Caméras hors LAN).", __FILE__),
-			'quota_exceeded' => __("Le quota mensuel de 10 Go de votre abonnement JeedomConnect Cloud TURN est atteint. Le mode caméra hors LAN payant est bloqué jusqu'au mois prochain.", __FILE__),
+			'subscription_inactive' => __("Votre abonnement JeeConnect Cloud TURN est inactif, résilié ou expiré. Le mode caméra hors LAN payant est bloqué - abonnez-vous depuis l'application (Préférences > Caméras hors LAN).", __FILE__),
+			'quota_exceeded' => __("Le quota mensuel de 10 Go de votre abonnement JeeConnect Cloud TURN est atteint. Le mode caméra hors LAN payant est bloqué jusqu'au mois prochain.", __FILE__),
 			'trial_expired' => __("Votre essai gratuit de 7 jours pour le mode caméra hors LAN payant est terminé. Abonnez-vous depuis la configuration du plugin pour continuer à l'utiliser.", __FILE__),
 			'trial_quota_exceeded' => __("Le quota de 4 Go de votre essai gratuit pour le mode caméra hors LAN payant est atteint. Abonnez-vous depuis la configuration du plugin pour continuer à l'utiliser.", __FILE__),
 		);
@@ -1163,7 +1163,7 @@ class Go2rtc {
 			// repliait sur les clichés, sans indice sur la cause).
 			self::stop();
 			$msg = sprintf(
-				__("go2rtc (flux caméra) n'a pas pu démarrer : le port %d est déjà utilisé par un autre programme sur cette machine (autre go2rtc de Frigate, Home Assistant, autre plugin...). Choisissez un autre port dans la configuration du plugin JeedomConnect (Port go2rtc).", __FILE__),
+				__("go2rtc (flux caméra) n'a pas pu démarrer : le port %d est déjà utilisé par un autre programme sur cette machine (autre go2rtc de Frigate, Home Assistant, autre plugin...). Choisissez un autre port dans la configuration du plugin JeeConnect (Port go2rtc).", __FILE__),
 				self::getPort()
 			);
 			JCLog::error($msg);

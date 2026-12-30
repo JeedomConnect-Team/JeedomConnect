@@ -1247,7 +1247,7 @@ function displayJCWarning() {
   shuffle(varButton);
 
   getSimpleModal({
-    title: "Important - JeedomConnect - A lire",
+    title: "Important - JeeConnect - A lire",
     width: 0.5 * $(window).width(),
     hideCloseButton: true,
     hideActionButton: true,

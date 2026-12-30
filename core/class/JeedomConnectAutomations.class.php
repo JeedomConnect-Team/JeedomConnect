@@ -310,7 +310,7 @@ class JeedomConnectAutomations {
                     }
                     $message .= !empty($msgNotif) ? "<br><br>$msgNotif" : '';
 
-                    $title = "Programmation JeedomConnect";
+                    $title = "Programmation JeeConnect";
 
                     $data = array(
                         'type' => 'DISPLAY_NOTIF',

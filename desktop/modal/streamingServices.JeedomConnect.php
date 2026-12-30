@@ -113,7 +113,7 @@ $hasCloudflareTurnApiToken = config::byKey('cloudflareTurnApiToken', 'JeedomConn
       <div class="alert alert-info" style="text-align:center;">
         Aucun compte Cloudflare nécessaire.<br />
         <b>Essai gratuit de 7 jours / 4 Go, sans carte bancaire</b> - à démarrer explicitement ci-dessous.<br />
-        Passé ce délai (ou ~6€/an pour un accès illimité dans le temps, 10 Go/mois) : ouvrez l'application JeedomConnect sur votre téléphone, puis <b>Préférences &gt; Caméras hors LAN</b> - l'abonnement s'achète et se gère directement depuis l'App Store / Google Play.
+        Passé ce délai (ou ~6€/an pour un accès illimité dans le temps, 10 Go/mois) : ouvrez l'application JeeConnect sur votre téléphone, puis <b>Préférences &gt; Caméras hors LAN</b> - l'abonnement s'achète et se gère directement depuis l'App Store / Google Play.
       </div>
       <div class="row" id="managedTurnStatusRow" style="display:none;">
         <div class="form-group col-lg-12">

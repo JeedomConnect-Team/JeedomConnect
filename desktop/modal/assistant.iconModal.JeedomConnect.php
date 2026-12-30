@@ -55,7 +55,7 @@ function get_all_files($dir, $includeSubDir = false) {
     <li role="presentation" <?php if (init('withIcon') != "1") {
                               echo 'class="active"';
                             } ?>>
-      <a href="#jc" aria-controls="home" role="tab" data-toggle="tab"><i class="fas fa-image"></i> {{Images Jeedom Connect}}</a>
+      <a href="#jc" aria-controls="home" role="tab" data-toggle="tab"><i class="fas fa-image"></i> {{Images JeeConnect}}</a>
     </li>
     <li role="presentation"><a href="#user" aria-controls="home" role="tab" data-toggle="tab"><i class="fas fa-image"></i> {{Images Persos}}</a></li>
   <?php } ?>

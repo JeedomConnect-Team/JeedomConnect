@@ -517,7 +517,7 @@ class JeedomConnectWidgetLink {
 		$_data['node'][$nodeId] = array(
 			'id' => $nodeId,
 			'name' => $this->getName(),
-			'type' => __('Widget Jeedom Connect', __FILE__),
+			'type' => __('Widget JeeConnect', __FILE__),
 			'width' => 60,
 			'height' => 60,
 			'fontweight' => ($_level == 1) ? 'bold' : 'normal',

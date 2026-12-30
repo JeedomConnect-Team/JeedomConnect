@@ -10835,7 +10835,7 @@
 				{
 					"id": "classicView",
 					"name": "Vue classique",
-					"description": "Utilise la vue classique Jeedom Connect",
+					"description": "Utilise la vue classique JeeConnect",
 					"category": "binary",
 					"customizable": true
 				},
