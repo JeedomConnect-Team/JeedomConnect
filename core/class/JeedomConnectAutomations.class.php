@@ -238,25 +238,71 @@ class JeedomConnectAutomations {
                 return;
             }
 
+            $values = array();
             foreach ($cmds as $cmdId) {
-                $cmd = cmd::byId($cmdId);
-                if (is_object(($cmd))) {
-                    $event = str_replace("#" . $cmdId . "#", $cmd->execCmd(), $event);
+                $cmd = is_numeric($cmdId) ? cmd::byId($cmdId) : null;
+                if (is_object($cmd)) $values[$cmdId] = $cmd->execCmd();
+            }
+            JCLog::debug('Execute job, evaluate condition ' . $event . ' with ' . json_encode($values));
+            if (self::isConditionMet($event, $values)) {
+                self::executeActions($options);
+                if ($trigger["options"]["once"]) {
+                    self::removeListener($options["eqLogicId"], $options["id"]);
                 }
             }
-            JCLog::debug('Execute job, evaluate condition ' . $event);
-            $conditionResult = false;
-            try {
-                $conditionResult = eval("return $event;");
-                if ($conditionResult) {
-                    self::executeActions($options);
-                    if ($trigger["options"]["once"]) {
-                        self::removeListener($options["eqLogicId"], $options["id"]);
-                    }
-                }
-            } catch (ParseError  $e) {
-                JCLog::debug('Error evaluating condition, ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Condition of an "event" automation: comparisons, calculations, and / or / not. Never executed as PHP code:
+     * the condition comes from the app and the values from anywhere (SMS, MQTT...). The values are given to the
+     * evaluator as variables, so that nothing in a value can be read as a part of the condition.
+     *
+     * @param string $condition with #cmdId#, between quotes or not
+     * @param array $values cmdId => value
+     * @return bool false when it can't be evaluated
+     */
+    public static function isConditionMet($condition, $values) {
+        $vars = array();
+        $isKnown = true;
+        $add = function ($value) use (&$vars) {
+            $name = 'v' . count($vars);
+            $vars[$name] = $value;
+            return $name;
+        };
+        // strings between quotes first: a command inside one is a part of the text
+        $regex = '/"(?:[^"\\\\]|\\\\.)*"|\'(?:[^\'\\\\]|\\\\.)*\'|#(\d+)#|<>|\b(?:and|or|not)\b/is';
+        $expression = preg_replace_callback($regex, function ($match) use ($values, $add, &$isKnown) {
+            $text = $match[0];
+            if ($text === '<>') return '!=';
+            if ($text[0] === '"' || $text[0] === "'") {
+                return $add(preg_replace_callback('/#(\d+)#/', function ($m) use ($values) {
+                    return array_key_exists($m[1], $values) ? strval($values[$m[1]]) : $m[0];
+                }, stripslashes(substr($text, 1, -1))));
             }
+            if (!isset($match[1])) return strtolower($text);
+            $value = $values[$match[1]] ?? null;
+            // no value yet: the condition can't be true
+            if ($value === null || $value === '') {
+                $isKnown = false;
+                return 'null';
+            }
+            if (is_numeric($value)) $value = $value + 0;
+            elseif (in_array($value, array('true', 'false'), true)) $value = ($value === 'true');
+            return '(' . $add($value) . ')';
+        }, strval($condition));
+
+        if ($expression === null || !$isKnown) return false;
+        try {
+            // without the functions of the library (constant...)
+            $evaluator = new class extends \Symfony\Component\ExpressionLanguage\ExpressionLanguage {
+                protected function registerFunctions(): void {
+                }
+            };
+            return (bool) $evaluator->evaluate($expression, $vars);
+        } catch (Throwable $e) {
+            JCLog::warning('Condition of an automation not evaluated: ' . $condition . ' => ' . $e->getMessage());
+            return false;
         }
     }
 

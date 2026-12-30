@@ -380,10 +380,9 @@ class JeedomConnectCar {
      */
     public static function sendNotif($eqLogic, $binPath, $data) {
         $tokens = self::getCarTokens($eqLogic);
-        $payload = json_encode($data["payload"], JSON_HEX_APOS);
         $stale = array();
         foreach ($tokens as $item) {
-            $cmd = $binPath . " -token='" . $item['token'] . "' -os='android' -type='" . $data["type"] . "' -payload='" . $payload . "' 2>&1";
+            $cmd = JeedomConnect::getSendNotifCmd($binPath, $item['token'], 'android', $data["type"], $data["payload"]);
             $output = shell_exec($cmd);
             $outputJson = preg_replace('/.*response:( )/', '', strval($output));
             $result = is_json($outputJson) ? json_decode($outputJson, true) : null;

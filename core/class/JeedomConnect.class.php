@@ -2081,6 +2081,7 @@ class JeedomConnect extends eqLogic {
 		$this->setConfiguration('deviceId', '');
 		$this->setConfiguration('deviceName', '');
 		$this->setConfiguration('platformOs', '');
+		$this->setConfiguration('connectedUserId', null);
 		$this->save(true);
 	}
 
@@ -2195,7 +2196,7 @@ class JeedomConnect extends eqLogic {
 			chmod($binPath, 0555);
 		}
 
-		$cmd = $binPath . " -token='" . $postData['to'] . "' -os='" . $platformOs .  "' -type='" . $data["type"] . "' -payload='" . json_encode($postData["data"]["payload"], JSON_HEX_APOS) . "' 2>&1";
+		$cmd = self::getSendNotifCmd($binPath, $postData['to'], $platformOs, $data["type"], $postData["data"]["payload"]);
 		$cmdIdInfo = is_null($cmdId) ? '' : "to [" . $cmdId . "] ";
 		// JCLog::info("Send notification " . $cmdIdInfo . "with data " . json_encode($postData));
 		JCLog::info("Send notification " . $cmdIdInfo . "with data " . json_encode($postData["data"]));
@@ -2225,6 +2226,19 @@ class JeedomConnect extends eqLogic {
 		if (is_null($output) || empty($output)) {
 			JCLog::error("Error while sending notification");
 		}
+	}
+
+	/**
+	 * Command line of the sendNotif binary. The token and the platform come from the app: every value is escaped.
+	 * json_encode without JSON_UNESCAPED_UNICODE: escapeshellarg drops the accents when the server has no UTF-8 locale
+	 */
+	public static function getSendNotifCmd($binPath, $token, $platformOs, $type, $payload) {
+		return escapeshellarg($binPath)
+			. ' -token=' . escapeshellarg(strval($token))
+			. ' -os=' . escapeshellarg(strval($platformOs))
+			. ' -type=' . escapeshellarg(strval($type))
+			. ' -payload=' . escapeshellarg(strval(json_encode($payload, JSON_HEX_APOS)))
+			. ' 2>&1';
 	}
 
 	public static function getNotifBinVersion() {

@@ -81,7 +81,7 @@ class apiHelper {
           break;
 
         case 'GET_AVAILABLE_EQUIPEMENT':
-          $result = self::getAvailableEquipement($param['userHash']);
+          $result = self::getAvailableEquipement($param['userHash'] ?? null);
           return $result;
           break;
 
@@ -283,15 +283,15 @@ class apiHelper {
           return self::getHistories($param['ids'], $param['options']);
           break;
         case 'GET_FILES':
-          return self::getFiles($param['folder'], $param['recursive'], true, $param['prefixe'] ?? null);
+          return self::getAllowedFiles($eqLogic, $param['folder'] ?? '', !empty($param['recursive']), $param['prefixe'] ?? null);
           break;
 
         case 'REMOVE_FILE':
-          return self::removeFile($param['file']);
+          return self::removeFiles($eqLogic, array($param['file'] ?? ''));
           break;
 
         case 'REMOVE_FILES':
-          return self::removeFiles($param['files'], $param['path']);
+          return self::removeFiles($eqLogic, $param['files'] ?? array(), $param['path'] ?? null);
           break;
 
         case 'SET_BATTERY':
@@ -642,7 +642,7 @@ class apiHelper {
           break;
 
         case 'GET_LOG':
-          $result = self::getLog($param['type'], $param['id']);
+          $result = self::getLog($eqLogic, $param['type'] ?? '', $param['id'] ?? '');
           return $result;
           break;
 
@@ -1090,6 +1090,7 @@ class apiHelper {
     $isNewComputer = JeedomConnectComputer::isComputer($param['platformOs']) && !is_object($eqLogic->getCmd('info', 'isLocked'));
     if ($eqLogic->getConfiguration('platformOs') == '' || $isNewComputer) $eqLogic->createCommands($param['platformOs']);
     $eqLogic->setConfiguration('platformOs', $param['platformOs']);
+    $eqLogic->setConfiguration('connectedUserId', $userConnected->getId());
     $eqLogic->setConfiguration('appVersion', $param['appVersion'] ?? '#NA#');
     $eqLogic->setConfiguration('appTypeVersion', $param['appTypeVersion'] ?? '');
     $eqLogic->setConfiguration('buildVersion', $param['buildVersion'] ?? '');
@@ -1214,18 +1215,21 @@ class apiHelper {
     }
 
     $payload = array();
-    $userConnected = user::byHash($userHash);
-    $userConnectedProfil = is_object($userConnected) ? $userConnected->getProfils() : null;
+    // the answer holds the api keys: only for a known and enabled user, who may connect from there
+    $userConnected = (is_string($userHash) && trim($userHash) !== '') ? user::byHash($userHash) : null;
+    if (
+      !is_object($userConnected) || $userConnected->getEnable() != 1
+      || (network::getUserLocation() != 'internal' && $userConnected->getOptions('localOnly', 0) == 1)
+    ) {
+      JCLog::warning('Equipments not listed: unknown, disabled or local only user');
+      return (!$withType) ? $payload : JeedomConnectUtils::addTypeInPayload($payload, $returnType);
+    }
+    $isAdmin = strtolower($userConnected->getProfils()) === 'admin';
     foreach ($eqLogics as $eqLogic) {
       $userOnEquipment = user::byId($eqLogic->getConfiguration('userId'));
-      if (is_object($userOnEquipment)) {
-        $userOnEquipmentHash = $userOnEquipment->getHash();
-      } else {
-        JCLog::warning('No user found on ' . $eqLogic->getName());
-        $userOnEquipmentHash = null;
-      }
+      if (!is_object($userOnEquipment)) JCLog::warning('No user found on ' . $eqLogic->getName());
 
-      if (strtolower($userConnectedProfil) == 'admin' || $userOnEquipmentHash == $userHash) {
+      if ($isAdmin || (is_object($userOnEquipment) && intval($userOnEquipment->getId()) === intval($userConnected->getId()))) {
         array_push($payload, array(
           'logicalId' => $eqLogic->getLogicalId(),
           'name' => $eqLogic->getName(),
@@ -3602,21 +3606,80 @@ class apiHelper {
   }
 
 
-  private static function removeFile($file) {
-    $pathInfo = pathinfo($file);
-    unlink($file);
-    return
-      self::getFiles(preg_replace('#/+#', '/', $pathInfo['dirname']), true, false);
+  /** Files of a camera's recording folder the app may list and remove */
+  private static $_mediaExtensions = array(
+    'jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'mp4', 'm4v', 'mkv', 'avi', 'mov', 'webm', 'ts', 'flv', 'mpg', 'mpeg', 'h264', 'h265', '3gp'
+  );
+
+  /**
+   * What the app may do in a folder of the server. The only folders it needs are the images of the user, the
+   * backups of its own equipment and the recording folders of the cameras (option recordFolder of the widgets).
+   *
+   * @param JeedomConnect $eqLogic
+   * @param string $folder absolute path
+   * @return string|null 'all', 'media' (images and videos only), null: refused
+   */
+  private static function getFolderAccess($eqLogic, $folder) {
+    $folder = is_string($folder) && $folder !== '' ? realpath($folder) : false;
+    if ($folder === false || !is_dir($folder)) return null;
+
+    $root = realpath(__DIR__ . '/../../../..');
+    $isIn = function ($parent) use ($folder) {
+      $parent = realpath($parent);
+      return $parent !== false && $parent !== '/' && ($folder === $parent || strpos($folder, $parent . '/') === 0);
+    };
+
+    $userImgPath = trim(config::byKey('userImgPath', 'JeedomConnect'), '/');
+    if ($userImgPath !== '' && $isIn($root . '/' . $userImgPath)) return 'all';
+    if (is_object($eqLogic) && $eqLogic->getLogicalId() != '' && $isIn(JeedomConnect::$_backup_dir . $eqLogic->getLogicalId())) return 'all';
+
+    foreach (JeedomConnectWidget::getAllConfigurations() as $widget) {
+      $recordFolder = $widget['conf']['recordFolder'] ?? '';
+      if (is_string($recordFolder) && trim($recordFolder, '/ ') !== '' && $isIn($root . '/' . ltrim($recordFolder, '/'))) return 'media';
+    }
+    return null;
   }
 
-  private static function removeFiles($files, $path = null) {
-    $folder = $path ?? preg_replace('#/+#', '/', pathinfo($files[0])['dirname']);
+  private static function isMediaFile($file) {
+    return in_array(strtolower(pathinfo($file, PATHINFO_EXTENSION)), self::$_mediaExtensions, true);
+  }
+
+  /** GET_FILES: $folder relative to the Jeedom folder (absolute: folder of a removed file) */
+  private static function getAllowedFiles($eqLogic, $folder, $recursive = false, $prefixe = null, $isRelativePath = true) {
+    $access = is_string($folder) ? self::getFolderAccess($eqLogic, $isRelativePath ? __DIR__ . '/../../../..' . $folder : $folder) : null;
+    if ($access === null) {
+      JCLog::warning('Folder missing or not available to the app: ' . json_encode($folder));
+      return array('type' => 'SET_FILES', 'payload' => array('path' => $folder, 'files' => array()));
+    }
+    $result = self::getFiles($folder, $recursive, $isRelativePath, $prefixe);
+    if ($access === 'media') {
+      $result['payload']['files'] = array_values(array_filter($result['payload']['files'], function ($file) {
+        return self::isMediaFile(strval($file['path']));
+      }));
+    }
+    return $result;
+  }
+
+  /** $files: absolute paths, as given by GET_FILES. Answers the files left in $path, else in the folder of the first one */
+  private static function removeFiles($eqLogic, $files, $path = null) {
+    $files = is_array($files) ? array_values(array_filter($files, 'is_string')) : array();
+    if (count($files) == 0) return self::raiseException(__('Aucun fichier à supprimer', __FILE__));
+
     foreach ($files as $file) {
-      unlink($file);
+      // not basename(): it may drop accents, depending on the locale of the server
+      $name = substr($file, strrpos('/' . $file, '/'));
+      $access = self::getFolderAccess($eqLogic, dirname($file));
+      if ($access === null || $name === '' || $name[0] === '.' || ($access === 'media' && !self::isMediaFile($name))) {
+        JCLog::warning('File not removed, not available to the app: ' . json_encode($file));
+        continue;
+      }
+      $target = realpath(dirname($file)) . '/' . $name;
+      if (is_file($target)) unlink($target);
     }
 
-    return
-      self::getFiles($folder, true, $path != null);
+    return ($path !== null)
+      ? self::getAllowedFiles($eqLogic, $path, true)
+      : self::getAllowedFiles($eqLogic, preg_replace('#/+#', '/', dirname($files[0])), true, null, false);
   }
 
   /**
@@ -3647,15 +3710,25 @@ class apiHelper {
   }
 
   // MANAGE LOG FILE
-  private static function getLog($type, $id, $withType = true) {
+  private static function getLog($eqLogic, $type, $id, $withType = true) {
     $returnType = 'SET_LOG';
 
-    $logRootDir =   __DIR__ . '/../../../../log/';
+    // same rule as getLogAllowed, that the app follows to show its buttons: the user signed in on the app,
+    // who may not be the one of the equipment (connectedUserId: absent until the first connection)
+    $user = is_object($eqLogic) ? user::byId($eqLogic->getConfiguration('connectedUserId', $eqLogic->getConfiguration('userId'))) : null;
+    $isAllowed = is_object($user) && $user->getEnable() == 1 && $user->getProfils() == 'admin';
 
-    $filePath = $logRootDir . (($type == 'scenario') ? 'scenarioLog/scenario' . $id . '.log' : $id);
+    $logRootDir = realpath(__DIR__ . '/../../../../log');
+    $id = is_scalar($id) ? strval($id) : '';
+    $filePath = ($type == 'scenario')
+      ? (ctype_digit($id) ? $logRootDir . '/scenarioLog/scenario' . $id . '.log' : '')
+      : (($id !== '' && $id[0] !== '.' && strpos($id, '/') === false) ? $logRootDir . '/' . $id : '');
 
-    if (!file_exists($filePath)) {
-      JCLog::warning('file ' . $filePath . ' does not exist');
+    if (!$isAllowed) {
+      JCLog::warning('log refused, the user of the equipment is not an administrator');
+      $fileContent = __('Les logs sont réservés aux administrateurs', __FILE__);
+    } elseif ($logRootDir === false || $filePath === '' || !is_file($filePath)) {
+      JCLog::warning('log file ' . json_encode($id) . ' does not exist');
       $fileContent = 'pas de log disponible - fichier introuvable';
     } else {
       $fileContent = file_get_contents($filePath);
