@@ -9514,6 +9514,15 @@
 					"generic_type": "CAMERA_RIGHT"
 				},
 				{
+					"id": "stopAction",
+					"name": "Arrêt du mouvement",
+					"description": "Facultatif. Envoyée quand la flèche est relâchée : la caméra tourne tant qu'elle est maintenue.",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other"
+				},
+				{
 					"id": "image",
 					"name": "Image",
 					"required": false,
@@ -9750,6 +9759,15 @@
 					"type": "action",
 					"subtype": "other",
 					"generic_type": "CAMERA_RIGHT"
+				},
+				{
+					"id": "stopAction",
+					"name": "Arrêt du mouvement",
+					"description": "Facultatif. Envoyée quand la flèche est relâchée : la caméra tourne tant qu'elle est maintenue.",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other"
 				},
 				{
 					"id": "image",
