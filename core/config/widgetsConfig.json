@@ -137,6 +137,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -331,6 +335,10 @@
 						{
 							"id": "bigWidget",
 							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
 						},
 						{
 							"id": "detail",
@@ -549,6 +557,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -690,6 +702,10 @@
 						{
 							"id": "bigWidget",
 							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
 						},
 						{
 							"id": "detail",
@@ -845,6 +861,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -983,6 +1003,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -1086,6 +1110,10 @@
 						{
 							"id": "bigWidget",
 							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
 						},
 						{
 							"id": "detail",
@@ -1210,6 +1238,24 @@
 					"name": "Affichage bloc",
 					"category": "binary",
 					"description": "Affichage du résumé sur plusieurs lignes"
+				},
+				{
+					"id": "modernSummary",
+					"name": "Présentation (style dynamique)",
+					"required": false,
+					"category": "stringList",
+					"defaultChoice": "chips",
+					"choices": [
+						{
+							"id": "chips",
+							"name": "Puces"
+						},
+						{
+							"id": "boxes",
+							"name": "Cases"
+						}
+					],
+					"description": "Affichage des résumés avec l'apparence dynamique des widgets"
 				}
 			]
 		},
@@ -1370,6 +1416,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -1481,6 +1531,10 @@
 						{
 							"id": "bigWidget",
 							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
 						},
 						{
 							"id": "detail",
@@ -1597,6 +1651,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -1709,6 +1767,10 @@
 						{
 							"id": "bigWidget",
 							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
 						},
 						{
 							"id": "detail",
@@ -1950,6 +2012,10 @@
 						{
 							"id": "bigWidget",
 							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
 						},
 						{
 							"id": "detail",
@@ -2225,6 +2291,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -2337,6 +2407,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -2445,6 +2519,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -2542,6 +2620,10 @@
 						{
 							"id": "bigWidget",
 							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
 						},
 						{
 							"id": "detail",
@@ -2648,11 +2730,353 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
 					],
 					"description": "Affichage forcé du widget"
+				}
+			]
+		},
+		{
+			"type": "lock",
+			"name": "Serrure",
+			"img": "lockOn.webp",
+			"description": "Gère une serrure connectée",
+			"variables": [
+				{
+					"name": "room",
+					"descr": "Pièce"
+				},
+				{
+					"name": "statusText",
+					"descr": "Statut 'Verrouillée' ou 'Déverrouillée'"
+				},
+				{
+					"name": "battery",
+					"descr": "Niveau de batterie"
+				},
+				{
+					"name": "user",
+					"descr": "Dernier utilisateur"
+				}
+			],
+			"options": [
+				{
+					"id": "name",
+					"name": "Nom",
+					"required": true,
+					"category": "string"
+				},
+				{
+					"id": "nameDisplayed",
+					"name": "Nom d'affichage",
+					"description": "Nom affiché sur les pages de configuration. Si vide, alors le nom est utilisé.",
+					"category": "string"
+				},
+				{
+					"id": "subtitle",
+					"name": "Sous-titre",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "room",
+							"name": "Pièce"
+						},
+						{
+							"id": "elapsedTime",
+							"name": "Temps écoulé"
+						},
+						{
+							"id": "user",
+							"name": "Dernier utilisateur"
+						}
+					],
+					"description": "Information supplémentaire affichée sur le widget"
+				},
+				{
+					"id": "statusInfo",
+					"name": "Statut",
+					"required": true,
+					"category": "cmd",
+					"type": "info",
+					"description": "Etat de la serrure (Verrouillée=1, Déverrouillée=0)",
+					"generic_type": "LOCK_STATE"
+				},
+				{
+					"id": "lockAction",
+					"name": "Verrouiller",
+					"required": true,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo",
+					"description": "Verrouillage de la serrure",
+					"generic_type": "LOCK_CLOSE"
+				},
+				{
+					"id": "unlockAction",
+					"name": "Déverrouiller",
+					"required": true,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo",
+					"description": "Déverrouillage de la serrure",
+					"generic_type": "LOCK_OPEN"
+				},
+				{
+					"id": "openAction",
+					"name": "Ouvrir la porte",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"description": "Serrure capable de tirer le pêne : la porte s'ouvre"
+				},
+				{
+					"id": "doorInfo",
+					"name": "Porte",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Contact de la porte (Fermée=0, Ouverte=1)",
+					"generic_type": "OPENING"
+				},
+				{
+					"id": "batteryInfo",
+					"name": "Batterie",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Niveau de batterie en %",
+					"generic_type": "BATTERY"
+				},
+				{
+					"id": "userInfo",
+					"name": "Dernier utilisateur",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Nom de la dernière personne ayant utilisé la serrure"
+				},
+				{
+					"id": "image",
+					"name": "Image",
+					"required": false,
+					"category": "img"
+				},
+				{
+					"id": "statusImages",
+					"name": "Images sous conditions",
+					"required": false,
+					"category": "ifImgs"
+				},
+				{
+					"id": "moreWidgets",
+					"name": "Widgets supplémentaires",
+					"category": "widgets",
+					"description": "Widgets supplémentaires affichés dans la vue détails"
+				},
+				{
+					"id": "display",
+					"name": "Affichage forcé",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "widget",
+							"name": "Carte"
+						},
+						{
+							"id": "miniWidget",
+							"name": "Vignette"
+						},
+						{
+							"id": "bigWidget",
+							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
+							"id": "detail",
+							"name": "Détail"
+						}
+					],
+					"description": "Affichage forcé du widget"
+				},
+				{
+					"id": "hideControlDevice",
+					"name": "Masquer l'appareil",
+					"category": "binary",
+					"description": "[Android 11+] Ne pas remonter ce widget dans les appareils contrôlés par Android"
+				},
+				{
+					"id": "allowOnUnlock",
+					"name": "Contrôle depuis l'écran de verrouillage",
+					"category": "binary",
+					"description": "[Android 13+] Autorise le contrôle de l'appareil depuis l'écran de verrouillage"
+				}
+			]
+		},
+		{
+			"type": "garage",
+			"name": "Porte de garage",
+			"img": "garageOpen.webp",
+			"description": "Gère une porte de garage (une commande par sens, ou une seule commande à impulsion)",
+			"variables": [
+				{
+					"name": "room",
+					"descr": "Pièce"
+				},
+				{
+					"name": "statusText",
+					"descr": "Statut 'Ouvert', 'Fermé', 'Ouverture...', 'Fermeture...' ou 'Entrouvert'"
+				}
+			],
+			"options": [
+				{
+					"id": "name",
+					"name": "Nom",
+					"required": true,
+					"category": "string"
+				},
+				{
+					"id": "nameDisplayed",
+					"name": "Nom d'affichage",
+					"description": "Nom affiché sur les pages de configuration. Si vide, alors le nom est utilisé.",
+					"category": "string"
+				},
+				{
+					"id": "subtitle",
+					"name": "Sous-titre",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "room",
+							"name": "Pièce"
+						},
+						{
+							"id": "elapsedTime",
+							"name": "Temps écoulé"
+						}
+					],
+					"description": "Information supplémentaire affichée sur le widget"
+				},
+				{
+					"id": "statusInfo",
+					"name": "Statut",
+					"required": true,
+					"category": "cmd",
+					"type": "info",
+					"description": "Etat de la porte : Fermé=0, Ouvert=1. Aussi reconnus : 252 fermeture en cours, 253 arrêtée, 254 ouverture en cours, 255 ouverte, une position de 2 à 99 %, ou les textes open, closed, opening, closing",
+					"generic_type": "GARAGE_STATE"
+				},
+				{
+					"id": "openAction",
+					"name": "Ouvrir",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"description": "Ouverture de la porte",
+					"generic_type": "GB_OPEN"
+				},
+				{
+					"id": "closeAction",
+					"name": "Fermer",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"description": "Fermeture de la porte",
+					"generic_type": "GB_CLOSE"
+				},
+				{
+					"id": "stopAction",
+					"name": "Arrêter",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"description": "Arrêt de la porte en mouvement"
+				},
+				{
+					"id": "toggleAction",
+					"name": "Impulsion",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"description": "Commande unique qui ouvre, arrête ou ferme la porte. Utilisée lorsque Ouvrir ou Fermer n'est pas renseigné",
+					"generic_type": "GB_TOGGLE"
+				},
+				{
+					"id": "image",
+					"name": "Image",
+					"required": false,
+					"category": "img"
+				},
+				{
+					"id": "statusImages",
+					"name": "Images sous conditions",
+					"required": false,
+					"category": "ifImgs"
+				},
+				{
+					"id": "moreWidgets",
+					"name": "Widgets supplémentaires",
+					"category": "widgets",
+					"description": "Widgets supplémentaires affichés dans la vue détails"
+				},
+				{
+					"id": "display",
+					"name": "Affichage forcé",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "widget",
+							"name": "Carte"
+						},
+						{
+							"id": "miniWidget",
+							"name": "Vignette"
+						},
+						{
+							"id": "bigWidget",
+							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
+							"id": "detail",
+							"name": "Détail"
+						}
+					],
+					"description": "Affichage forcé du widget"
+				},
+				{
+					"id": "hideControlDevice",
+					"name": "Masquer l'appareil",
+					"category": "binary",
+					"description": "[Android 11+] Ne pas remonter ce widget dans les appareils contrôlés par Android"
+				},
+				{
+					"id": "allowOnUnlock",
+					"name": "Contrôle depuis l'écran de verrouillage",
+					"category": "binary",
+					"description": "[Android 13+] Autorise le contrôle de l'appareil depuis l'écran de verrouillage"
 				}
 			]
 		},
@@ -2776,6 +3200,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -2800,7 +3228,7 @@
 			"type": "shutter",
 			"name": "Volet",
 			"img": "shutter50.webp",
-			"description": "Gère un volet roulant",
+			"description": "Gère un volet roulant ou un store à lamelles",
 			"variables": [
 				{
 					"name": "room",
@@ -2902,6 +3330,47 @@
 					"generic_type": "FLAP_SLIDER"
 				},
 				{
+					"id": "tiltInfo",
+					"name": "Lamelles",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Store à lamelles : inclinaison des lamelles (numérique : 0 = fermées, maximum = ouvertes, ou binaire)",
+					"generic_type": "FLAP_BSO_STATE"
+				},
+				{
+					"id": "tiltAction",
+					"name": "Incliner les lamelles",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "slider",
+					"value": "tiltInfo",
+					"description": "Store à lamelles : commande d'inclinaison (curseur). Nécessite l'état numérique des lamelles"
+				},
+				{
+					"id": "tiltOpenAction",
+					"name": "Ouvrir les lamelles",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "tiltInfo",
+					"description": "Store à lamelles : commande pour ouvrir les lamelles",
+					"generic_type": "FLAP_BSO_UP"
+				},
+				{
+					"id": "tiltCloseAction",
+					"name": "Fermer les lamelles",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "tiltInfo",
+					"description": "Store à lamelles : commande pour fermer les lamelles",
+					"generic_type": "FLAP_BSO_DOWN"
+				},
+				{
 					"id": "powerInfo",
 					"name": "Puissance",
 					"required": false,
@@ -2946,6 +3415,10 @@
 						{
 							"id": "bigWidget",
 							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
 						},
 						{
 							"id": "detail",
@@ -3078,6 +3551,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -3176,6 +3653,10 @@
 						{
 							"id": "bigWidget",
 							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
 						},
 						{
 							"id": "detail",
@@ -3284,6 +3765,10 @@
 						{
 							"id": "bigWidget",
 							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
 						},
 						{
 							"id": "detail",
@@ -3465,6 +3950,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -3595,11 +4084,3569 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
 					],
 					"description": "Affichage forcé du widget"
+				}
+			]
+		},
+		{
+			"type": "weather",
+			"name": "Météo",
+			"img": "weather.webp",
+			"description": "Affiche la météo actuelle et les prévisions des 4 prochains jours",
+			"variables": [
+				{
+					"name": "room",
+					"descr": "Pièce"
+				},
+				{
+					"name": "value",
+					"descr": "Température"
+				},
+				{
+					"name": "conditions",
+					"descr": "Conditions météo"
+				},
+				{
+					"name": "min",
+					"descr": "Température minimale du jour"
+				},
+				{
+					"name": "max",
+					"descr": "Température maximale du jour"
+				}
+			],
+			"options": [
+				{
+					"id": "name",
+					"name": "Nom",
+					"required": true,
+					"category": "string"
+				},
+				{
+					"id": "nameDisplayed",
+					"name": "Nom d'affichage",
+					"description": "Nom affiché sur les pages de configuration. Si vide, alors le nom est utilisé.",
+					"category": "string"
+				},
+				{
+					"id": "subtitle",
+					"name": "Sous-titre",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "room",
+							"name": "Pièce"
+						},
+						{
+							"id": "elapsedTime",
+							"name": "Temps écoulé"
+						},
+						{
+							"id": "conditions",
+							"name": "Conditions"
+						}
+					],
+					"description": "Information supplémentaire affichée sur le widget"
+				},
+				{
+					"id": "statusInfo",
+					"name": "Conditions",
+					"required": true,
+					"category": "cmd",
+					"type": "info",
+					"description": "Conditions météo actuelles, en toutes lettres (Ensoleillé, Couvert, Averses...)",
+					"generic_type": "WEATHER_CONDITION",
+					"logicalIds": [
+						"condition"
+					]
+				},
+				{
+					"id": "tempInfo",
+					"name": "Température",
+					"required": true,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Température extérieure actuelle",
+					"generic_type": "WEATHER_TEMPERATURE",
+					"logicalIds": [
+						"temperature"
+					]
+				},
+				{
+					"id": "conditionIdInfo",
+					"name": "Code des conditions",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Code des conditions (OpenWeatherMap, WeatherAPI ou Météo-France), utilisé pour choisir l'icône. Sans lui, l'icône est choisie d'après le texte des conditions",
+					"generic_type": "WEATHER_CONDITION_ID",
+					"logicalIds": [
+						"condition_id"
+					]
+				},
+				{
+					"id": "tempMinInfo",
+					"name": "Température minimale",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Température minimale du jour",
+					"generic_type": "WEATHER_TEMPERATURE_MIN",
+					"generic_type_alt": [
+						"WEATHER_TEMPERATURE_MIN_0"
+					]
+				},
+				{
+					"id": "tempMaxInfo",
+					"name": "Température maximale",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Température maximale du jour",
+					"generic_type": "WEATHER_TEMPERATURE_MAX",
+					"generic_type_alt": [
+						"WEATHER_TEMPERATURE_MAX_0"
+					]
+				},
+				{
+					"id": "humidityInfo",
+					"name": "Humidité",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Humidité extérieure en %",
+					"generic_type": "WEATHER_HUMIDITY",
+					"logicalIds": [
+						"humidity"
+					]
+				},
+				{
+					"id": "windInfo",
+					"name": "Vent",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Vitesse du vent",
+					"generic_type": "WEATHER_WIND_SPEED",
+					"logicalIds": [
+						"wind_speed"
+					]
+				},
+				{
+					"id": "windDirInfo",
+					"name": "Direction du vent",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Direction du vent en degrés (0 = nord) ou en points cardinaux",
+					"generic_type": "WEATHER_WIND_DIRECTION",
+					"logicalIds": [
+						"wind_direction"
+					]
+				},
+				{
+					"id": "rainInfo",
+					"name": "Pluie",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Quantité de pluie, ou probabilité de pluie en %",
+					"generic_type": "WEATHER_RAIN",
+					"logicalIds": [
+						"rain"
+					]
+				},
+				{
+					"id": "pressureInfo",
+					"name": "Pression",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Pression atmosphérique",
+					"generic_type": "WEATHER_PRESSURE",
+					"logicalIds": [
+						"pressure"
+					]
+				},
+				{
+					"id": "sunriseInfo",
+					"name": "Lever du soleil",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Heure de lever du soleil (0745, 07:45 ou horodatage). Avec le coucher, affiche les icônes de nuit",
+					"generic_type": "WEATHER_SUNRISE",
+					"logicalIds": [
+						"sunrise"
+					]
+				},
+				{
+					"id": "sunsetInfo",
+					"name": "Coucher du soleil",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Heure de coucher du soleil (1830, 18:30 ou horodatage)",
+					"generic_type": "WEATHER_SUNSET",
+					"logicalIds": [
+						"sunset"
+					]
+				},
+				{
+					"id": "day1ConditionInfo",
+					"name": "Conditions J+1",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Conditions prévues à J+1, en toutes lettres",
+					"generic_type": "WEATHER_CONDITION_1"
+				},
+				{
+					"id": "day1ConditionIdInfo",
+					"name": "Code des conditions J+1",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Code des conditions prévues à J+1, utilisé pour choisir l'icône",
+					"generic_type": "WEATHER_CONDITION_ID_1"
+				},
+				{
+					"id": "day1TempMinInfo",
+					"name": "Température minimale J+1",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Température minimale prévue à J+1",
+					"generic_type": "WEATHER_TEMPERATURE_MIN_1"
+				},
+				{
+					"id": "day1TempMaxInfo",
+					"name": "Température maximale J+1",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Température maximale prévue à J+1",
+					"generic_type": "WEATHER_TEMPERATURE_MAX_1"
+				},
+				{
+					"id": "day1RainInfo",
+					"name": "Pluie J+1",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Pluie prévue à J+1 (quantité, ou probabilité en %)",
+					"generic_type": "WEATHER_RAIN_1"
+				},
+				{
+					"id": "day2ConditionInfo",
+					"name": "Conditions J+2",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Conditions prévues à J+2, en toutes lettres",
+					"generic_type": "WEATHER_CONDITION_2"
+				},
+				{
+					"id": "day2ConditionIdInfo",
+					"name": "Code des conditions J+2",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Code des conditions prévues à J+2, utilisé pour choisir l'icône",
+					"generic_type": "WEATHER_CONDITION_ID_2"
+				},
+				{
+					"id": "day2TempMinInfo",
+					"name": "Température minimale J+2",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Température minimale prévue à J+2",
+					"generic_type": "WEATHER_TEMPERATURE_MIN_2"
+				},
+				{
+					"id": "day2TempMaxInfo",
+					"name": "Température maximale J+2",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Température maximale prévue à J+2",
+					"generic_type": "WEATHER_TEMPERATURE_MAX_2"
+				},
+				{
+					"id": "day2RainInfo",
+					"name": "Pluie J+2",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Pluie prévue à J+2 (quantité, ou probabilité en %)",
+					"generic_type": "WEATHER_RAIN_2"
+				},
+				{
+					"id": "day3ConditionInfo",
+					"name": "Conditions J+3",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Conditions prévues à J+3, en toutes lettres",
+					"generic_type": "WEATHER_CONDITION_3"
+				},
+				{
+					"id": "day3ConditionIdInfo",
+					"name": "Code des conditions J+3",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Code des conditions prévues à J+3, utilisé pour choisir l'icône",
+					"generic_type": "WEATHER_CONDITION_ID_3"
+				},
+				{
+					"id": "day3TempMinInfo",
+					"name": "Température minimale J+3",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Température minimale prévue à J+3",
+					"generic_type": "WEATHER_TEMPERATURE_MIN_3"
+				},
+				{
+					"id": "day3TempMaxInfo",
+					"name": "Température maximale J+3",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Température maximale prévue à J+3",
+					"generic_type": "WEATHER_TEMPERATURE_MAX_3"
+				},
+				{
+					"id": "day3RainInfo",
+					"name": "Pluie J+3",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Pluie prévue à J+3 (quantité, ou probabilité en %)",
+					"generic_type": "WEATHER_RAIN_3"
+				},
+				{
+					"id": "day4ConditionInfo",
+					"name": "Conditions J+4",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Conditions prévues à J+4, en toutes lettres",
+					"generic_type": "WEATHER_CONDITION_4"
+				},
+				{
+					"id": "day4ConditionIdInfo",
+					"name": "Code des conditions J+4",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Code des conditions prévues à J+4, utilisé pour choisir l'icône",
+					"generic_type": "WEATHER_CONDITION_ID_4"
+				},
+				{
+					"id": "day4TempMinInfo",
+					"name": "Température minimale J+4",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Température minimale prévue à J+4",
+					"generic_type": "WEATHER_TEMPERATURE_MIN_4"
+				},
+				{
+					"id": "day4TempMaxInfo",
+					"name": "Température maximale J+4",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Température maximale prévue à J+4",
+					"generic_type": "WEATHER_TEMPERATURE_MAX_4"
+				},
+				{
+					"id": "day4RainInfo",
+					"name": "Pluie J+4",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Pluie prévue à J+4 (quantité, ou probabilité en %)",
+					"generic_type": "WEATHER_RAIN_4"
+				},
+				{
+					"id": "image",
+					"name": "Image",
+					"required": false,
+					"category": "img",
+					"description": "Image par défaut si aucune condition n'est remplie"
+				},
+				{
+					"id": "statusImages",
+					"name": "Images sous conditions",
+					"required": false,
+					"category": "ifImgs"
+				},
+				{
+					"id": "moreWidgets",
+					"name": "Widgets supplémentaires",
+					"category": "widgets",
+					"description": "Widgets supplémentaires affichés dans la vue détails"
+				},
+				{
+					"id": "display",
+					"name": "Affichage forcé",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "widget",
+							"name": "Carte"
+						},
+						{
+							"id": "miniWidget",
+							"name": "Vignette"
+						},
+						{
+							"id": "bigWidget",
+							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
+							"id": "detail",
+							"name": "Détail"
+						}
+					],
+					"description": "Affichage forcé du widget"
+				},
+				{
+					"id": "hideControlDevice",
+					"name": "Masquer l'appareil",
+					"category": "binary",
+					"description": "[Android 11+] Ne pas remonter ce widget dans les appareils contrôlés par Android"
+				}
+			]
+		},
+		{
+			"type": "energy",
+			"name": "Énergie",
+			"img": "energy.webp",
+			"description": "Montre d'où vient et où va l'électricité : solaire, batterie, réseau et maison",
+			"variables": [
+				{
+					"name": "room",
+					"descr": "Pièce"
+				},
+				{
+					"name": "value",
+					"descr": "Consommation de la maison, en W"
+				},
+				{
+					"name": "solar",
+					"descr": "Production solaire, en W"
+				},
+				{
+					"name": "grid",
+					"descr": "Réseau, en W (négatif = injection)"
+				},
+				{
+					"name": "battery",
+					"descr": "Batterie, en W (négatif = charge)"
+				},
+				{
+					"name": "level",
+					"descr": "Niveau de la batterie, en %"
+				},
+				{
+					"name": "autonomy",
+					"descr": "Autonomie du jour, en %"
+				}
+			],
+			"options": [
+				{
+					"id": "name",
+					"name": "Nom",
+					"required": true,
+					"category": "string"
+				},
+				{
+					"id": "nameDisplayed",
+					"name": "Nom d'affichage",
+					"description": "Nom affiché sur les pages de configuration. Si vide, alors le nom est utilisé.",
+					"category": "string"
+				},
+				{
+					"id": "subtitle",
+					"name": "Sous-titre",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "room",
+							"name": "Pièce"
+						},
+						{
+							"id": "elapsedTime",
+							"name": "Temps écoulé"
+						},
+						{
+							"id": "exchange",
+							"name": "Échange avec le réseau"
+						},
+						{
+							"id": "dayProduction",
+							"name": "Production du jour"
+						},
+						{
+							"id": "dayAutonomy",
+							"name": "Autonomie du jour"
+						},
+						{
+							"id": "daySelfUse",
+							"name": "Autoconsommation du jour"
+						}
+					],
+					"description": "Information supplémentaire affichée sur le widget"
+				},
+				{
+					"id": "gridInfo",
+					"name": "Réseau",
+					"required": true,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Puissance échangée avec le réseau : positive quand la maison achète, négative quand elle injecte. Si votre compteur donne deux valeurs (Linky), la puissance soutirée"
+				},
+				{
+					"id": "gridExportInfo",
+					"name": "Réseau : injection",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Puissance injectée, si votre compteur la donne dans une commande séparée (valeur positive)"
+				},
+				{
+					"id": "gridInverted",
+					"name": "Réseau : sens inversé",
+					"description": "À activer si la commande Réseau est négative quand la maison achète. Sans effet avec une commande d'injection séparée",
+					"category": "binary"
+				},
+				{
+					"id": "solarInfo",
+					"name": "Solaire",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Puissance produite par les panneaux"
+				},
+				{
+					"id": "batteryInfo",
+					"name": "Batterie",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Puissance de la batterie : positive quand elle alimente la maison, négative quand elle charge. Avec deux commandes, la puissance de décharge"
+				},
+				{
+					"id": "batteryChargeInfo",
+					"name": "Batterie : charge",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Puissance de charge, si elle est dans une commande séparée (valeur positive)"
+				},
+				{
+					"id": "batteryInverted",
+					"name": "Batterie : sens inversé",
+					"description": "À activer si la commande Batterie est positive pendant la charge. Sans effet avec une commande de charge séparée",
+					"category": "binary"
+				},
+				{
+					"id": "batteryLevelInfo",
+					"name": "Niveau de la batterie",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Charge de la batterie, en %"
+				},
+				{
+					"id": "homeInfo",
+					"name": "Maison",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Consommation de la maison, si elle est mesurée. Sinon elle est calculée à partir des autres puissances"
+				},
+				{
+					"id": "solarDayInfo",
+					"name": "Production du jour",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Énergie produite aujourd'hui (kWh ou Wh)"
+				},
+				{
+					"id": "importDayInfo",
+					"name": "Soutirage du jour",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Énergie achetée aujourd'hui (kWh ou Wh)"
+				},
+				{
+					"id": "exportDayInfo",
+					"name": "Injection du jour",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Énergie injectée aujourd'hui (kWh ou Wh)"
+				},
+				{
+					"id": "homeDayInfo",
+					"name": "Consommation du jour",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Énergie consommée par la maison aujourd'hui (kWh ou Wh). Avec une batterie, elle est nécessaire pour l'autonomie du jour"
+				},
+				{
+					"id": "image",
+					"name": "Image",
+					"required": false,
+					"category": "img",
+					"description": "Image par défaut si aucune condition n'est remplie"
+				},
+				{
+					"id": "statusImages",
+					"name": "Images sous conditions",
+					"required": false,
+					"category": "ifImgs"
+				},
+				{
+					"id": "moreWidgets",
+					"name": "Widgets supplémentaires",
+					"category": "widgets",
+					"description": "Widgets supplémentaires affichés dans la vue détails"
+				},
+				{
+					"id": "display",
+					"name": "Affichage forcé",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "widget",
+							"name": "Carte"
+						},
+						{
+							"id": "miniWidget",
+							"name": "Vignette"
+						},
+						{
+							"id": "bigWidget",
+							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
+							"id": "detail",
+							"name": "Détail"
+						}
+					],
+					"description": "Affichage forcé du widget"
+				},
+				{
+					"id": "hideControlDevice",
+					"name": "Masquer l'appareil",
+					"category": "binary",
+					"description": "[Android 11+] Ne pas remonter ce widget dans les appareils contrôlés par Android"
+				}
+			]
+		},
+		{
+			"type": "tempo",
+			"name": "Tarif Tempo",
+			"img": "tempo.webp",
+			"description": "Couleur du jour et du lendemain du tarif Tempo d'EDF, heures creuses et jours restants",
+			"variables": [
+				{
+					"name": "room",
+					"descr": "Pièce"
+				},
+				{
+					"name": "value",
+					"descr": "Couleur du jour : bleu, blanc ou rouge"
+				},
+				{
+					"name": "tomorrow",
+					"descr": "Couleur de demain, vide si elle n'est pas connue"
+				},
+				{
+					"name": "period",
+					"descr": "Période en cours : HC ou HP"
+				},
+				{
+					"name": "blueLeft",
+					"descr": "Jours bleus restants"
+				},
+				{
+					"name": "whiteLeft",
+					"descr": "Jours blancs restants"
+				},
+				{
+					"name": "redLeft",
+					"descr": "Jours rouges restants"
+				}
+			],
+			"options": [
+				{
+					"id": "name",
+					"name": "Nom",
+					"required": true,
+					"category": "string"
+				},
+				{
+					"id": "nameDisplayed",
+					"name": "Nom d'affichage",
+					"description": "Nom affiché sur les pages de configuration. Si vide, alors le nom est utilisé.",
+					"category": "string"
+				},
+				{
+					"id": "subtitle",
+					"name": "Sous-titre",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "room",
+							"name": "Pièce"
+						},
+						{
+							"id": "period",
+							"name": "Période en cours"
+						},
+						{
+							"id": "tomorrow",
+							"name": "Couleur de demain"
+						},
+						{
+							"id": "daysLeft",
+							"name": "Jours restants"
+						}
+					],
+					"description": "Information supplémentaire affichée sur le widget"
+				},
+				{
+					"id": "todayInfo",
+					"name": "Couleur du jour",
+					"required": true,
+					"category": "cmd",
+					"type": "info",
+					"description": "Couleur du jour, telle que la donne votre plugin (BLUE, TEMPO_BLEU, BLEU, 1...), ou la période tarifaire d'un Linky (HPJB)"
+				},
+				{
+					"id": "tomorrowInfo",
+					"name": "Couleur de demain",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Couleur de demain. Tant qu'elle n'est pas connue, le widget affiche un point d'interrogation"
+				},
+				{
+					"id": "nowInfo",
+					"name": "Période en cours",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Période en cours, heures creuses ou pleines (HC, HP, HCJB...). Sans elle, le widget utilise l'heure : heures creuses de 22 h à 6 h"
+				},
+				{
+					"id": "blueLeftInfo",
+					"name": "Jours bleus restants",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Nombre de jours bleus restants de la saison"
+				},
+				{
+					"id": "whiteLeftInfo",
+					"name": "Jours blancs restants",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Nombre de jours blancs restants de la saison"
+				},
+				{
+					"id": "redLeftInfo",
+					"name": "Jours rouges restants",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Nombre de jours rouges restants de la saison"
+				},
+				{
+					"id": "image",
+					"name": "Image",
+					"required": false,
+					"category": "img",
+					"description": "Image par défaut si aucune condition n'est remplie"
+				},
+				{
+					"id": "statusImages",
+					"name": "Images sous conditions",
+					"required": false,
+					"category": "ifImgs"
+				},
+				{
+					"id": "moreWidgets",
+					"name": "Widgets supplémentaires",
+					"category": "widgets",
+					"description": "Widgets supplémentaires affichés dans la vue détails"
+				},
+				{
+					"id": "display",
+					"name": "Affichage forcé",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "widget",
+							"name": "Carte"
+						},
+						{
+							"id": "miniWidget",
+							"name": "Vignette"
+						},
+						{
+							"id": "bigWidget",
+							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
+							"id": "detail",
+							"name": "Détail"
+						}
+					],
+					"description": "Affichage forcé du widget"
+				},
+				{
+					"id": "hideControlDevice",
+					"name": "Masquer l'appareil",
+					"category": "binary",
+					"description": "[Android 11+] Ne pas remonter ce widget dans les appareils contrôlés par Android"
+				}
+			]
+		},
+		{
+			"type": "calendar",
+			"name": "Agenda",
+			"img": "calendar.webp",
+			"description": "Montre les événements d'un ou plusieurs agendas du plugin Agenda",
+			"variables": [
+				{
+					"name": "room",
+					"descr": "Pièce"
+				},
+				{
+					"name": "inProgress",
+					"descr": "Événements en cours"
+				}
+			],
+			"options": [
+				{
+					"id": "name",
+					"name": "Nom",
+					"required": true,
+					"category": "string"
+				},
+				{
+					"id": "nameDisplayed",
+					"name": "Nom d'affichage",
+					"description": "Nom affiché sur les pages de configuration. Si vide, alors le nom est utilisé.",
+					"category": "string"
+				},
+				{
+					"id": "subtitle",
+					"name": "Sous-titre",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "room",
+							"name": "Pièce"
+						},
+						{
+							"id": "inProgress",
+							"name": "Événements en cours"
+						}
+					],
+					"description": "Information supplémentaire affichée sur le widget"
+				},
+				{
+					"id": "calendars",
+					"name": "Agendas",
+					"required": true,
+					"category": "cmdList",
+					"description": "Un ou plusieurs agendas du plugin Agenda. La couleur est facultative : sans elle, chaque événement garde celle qu'il a dans Jeedom",
+					"options": {
+						"type": "info",
+						"hasIcon": false,
+						"hasImage": false,
+						"hasName": true,
+						"hasColor": true,
+						"source": "calendar"
+					}
+				},
+				{
+					"id": "image",
+					"name": "Image",
+					"required": false,
+					"category": "img"
+				},
+				{
+					"id": "statusImages",
+					"name": "Images sous conditions",
+					"required": false,
+					"category": "ifImgs"
+				},
+				{
+					"id": "display",
+					"name": "Affichage forcé",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "widget",
+							"name": "Carte"
+						},
+						{
+							"id": "miniWidget",
+							"name": "Vignette"
+						},
+						{
+							"id": "bigWidget",
+							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
+							"id": "detail",
+							"name": "Détail"
+						}
+					],
+					"description": "Affichage forcé du widget"
+				},
+				{
+					"id": "hideControlDevice",
+					"name": "Masquer l'appareil",
+					"category": "binary",
+					"description": "[Android 11+] Ne pas remonter ce widget dans les appareils contrôlés par Android"
+				}
+			]
+		},
+		{
+			"type": "air-quality",
+			"name": "Qualité de l'air",
+			"img": "airQuality.webp",
+			"description": "Qualité de l'air d'une pièce ou de l'extérieur : CO2, particules, COV, indice",
+			"variables": [
+				{
+					"name": "room",
+					"descr": "Pièce"
+				},
+				{
+					"name": "statusText",
+					"descr": "Etat affiché par le widget"
+				},
+				{
+					"name": "value",
+					"descr": "Valeur de la mesure principale"
+				},
+				{
+					"name": "level",
+					"descr": "Niveau : bon, moyen, dégradé, mauvais ou très mauvais"
+				},
+				{
+					"name": "measure",
+					"descr": "Mesure principale avec son nom et son unité"
+				},
+				{
+					"name": "measures",
+					"descr": "Toutes les mesures"
+				},
+				{
+					"name": "climate",
+					"descr": "Température et humidité"
+				}
+			],
+			"options": [
+				{
+					"id": "name",
+					"name": "Nom",
+					"required": true,
+					"category": "string"
+				},
+				{
+					"id": "nameDisplayed",
+					"name": "Nom d'affichage",
+					"description": "Nom affiché sur les pages de configuration. Si vide, alors le nom est utilisé.",
+					"category": "string"
+				},
+				{
+					"id": "subtitle",
+					"name": "Sous-titre",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "room",
+							"name": "Pièce"
+						},
+						{
+							"id": "elapsedTime",
+							"name": "Temps écoulé"
+						},
+						{
+							"id": "measure",
+							"name": "Mesure principale"
+						},
+						{
+							"id": "measures",
+							"name": "Toutes les mesures"
+						},
+						{
+							"id": "climate",
+							"name": "Température et humidité"
+						}
+					],
+					"description": "Information supplémentaire affichée sur le widget"
+				},
+				{
+					"id": "co2Info",
+					"name": "CO2",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Concentration en CO2 (ppm)",
+					"generic_type": "CO2"
+				},
+				{
+					"id": "aqiInfo",
+					"name": "Indice de qualité de l'air",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Indice donné par une station ou un service, voir Echelle de l'indice",
+					"generic_type": "AIR_QUALITY"
+				},
+				{
+					"id": "pm25Info",
+					"name": "Particules fines PM2.5",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Concentration en PM2.5 (µg/m³)"
+				},
+				{
+					"id": "pm10Info",
+					"name": "Particules PM10",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Concentration en PM10 (µg/m³)"
+				},
+				{
+					"id": "vocInfo",
+					"name": "COV",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Composés organiques volatils, en µg/m³, mg/m³ ou ppb selon l'unité de la commande"
+				},
+				{
+					"id": "coInfo",
+					"name": "Monoxyde de carbone (CO)",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Concentration en CO (ppm). Ne remplace pas un détecteur de monoxyde de carbone",
+					"generic_type": "CO"
+				},
+				{
+					"id": "tempInfo",
+					"name": "Température",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric"
+				},
+				{
+					"id": "humidityInfo",
+					"name": "Humidité",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric"
+				},
+				{
+					"id": "noiseInfo",
+					"name": "Bruit",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Niveau sonore (dB)"
+				},
+				{
+					"id": "indexScale",
+					"name": "Echelle de l'indice",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "atmo",
+							"name": "ATMO (1 à 6)"
+						},
+						{
+							"id": "aqi",
+							"name": "AQI (0 à 500)"
+						}
+					],
+					"description": "Echelle de l'indice de qualité de l'air. Si vide, elle est choisie d'après la valeur"
+				},
+				{
+					"id": "image",
+					"name": "Image",
+					"required": false,
+					"category": "img"
+				},
+				{
+					"id": "statusImages",
+					"name": "Images sous conditions",
+					"required": false,
+					"category": "ifImgs"
+				},
+				{
+					"id": "moreWidgets",
+					"name": "Widgets supplémentaires",
+					"category": "widgets",
+					"description": "Widgets supplémentaires affichés dans la vue détails"
+				},
+				{
+					"id": "display",
+					"name": "Affichage forcé",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "widget",
+							"name": "Carte"
+						},
+						{
+							"id": "miniWidget",
+							"name": "Vignette"
+						},
+						{
+							"id": "bigWidget",
+							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
+							"id": "detail",
+							"name": "Détail"
+						}
+					],
+					"description": "Affichage forcé du widget"
+				},
+				{
+					"id": "hideControlDevice",
+					"name": "Masquer l'appareil",
+					"category": "binary",
+					"description": "[Android 11+] Ne pas remonter ce widget dans les appareils contrôlés par Android"
+				}
+			]
+		},
+		{
+			"type": "fan",
+			"name": "Ventilation",
+			"img": "fan.webp",
+			"description": "Gère un ventilateur ou une VMC : marche, vitesses, oscillation et modes",
+			"variables": [
+				{
+					"name": "room",
+					"descr": "Pièce"
+				},
+				{
+					"name": "statusText",
+					"descr": "Etat affiché par le widget"
+				},
+				{
+					"name": "speed",
+					"descr": "Vitesse"
+				},
+				{
+					"name": "mode",
+					"descr": "Mode en cours"
+				},
+				{
+					"name": "power",
+					"descr": "Puissance"
+				}
+			],
+			"options": [
+				{
+					"id": "name",
+					"name": "Nom",
+					"required": true,
+					"category": "string"
+				},
+				{
+					"id": "nameDisplayed",
+					"name": "Nom d'affichage",
+					"description": "Nom affiché sur les pages de configuration. Si vide, alors le nom est utilisé.",
+					"category": "string"
+				},
+				{
+					"id": "subtitle",
+					"name": "Sous-titre",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "room",
+							"name": "Pièce"
+						},
+						{
+							"id": "elapsedTime",
+							"name": "Temps écoulé"
+						},
+						{
+							"id": "speed",
+							"name": "Vitesse"
+						},
+						{
+							"id": "mode",
+							"name": "Mode"
+						},
+						{
+							"id": "power",
+							"name": "Puissance"
+						}
+					],
+					"description": "Information supplémentaire affichée sur le widget"
+				},
+				{
+					"id": "statusInfo",
+					"name": "Etat",
+					"required": true,
+					"category": "cmd",
+					"type": "info",
+					"description": "Etat du ventilateur (Arrêt=0), ou sa vitesse",
+					"generic_type": "FAN_SPEED_STATE"
+				},
+				{
+					"id": "speedInfo",
+					"name": "Vitesse",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Vitesse en cours, si elle n'est pas donnée par l'état"
+				},
+				{
+					"id": "onAction",
+					"name": "Allumer",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo"
+				},
+				{
+					"id": "offAction",
+					"name": "Eteindre",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo"
+				},
+				{
+					"id": "speedAction",
+					"name": "Régler la vitesse",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "slider",
+					"value": "speedInfo",
+					"description": "Curseur de vitesse. Avec une plage de 2 à 6 valeurs (1, 2, 3...), le widget propose une touche par vitesse",
+					"generic_type": "FAN_SPEED"
+				},
+				{
+					"id": "swingInfo",
+					"name": "Oscillation",
+					"required": false,
+					"category": "cmd",
+					"type": "info"
+				},
+				{
+					"id": "swingOnAction",
+					"name": "Activer l'oscillation",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "swingInfo"
+				},
+				{
+					"id": "swingOffAction",
+					"name": "Arrêter l'oscillation",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "swingInfo"
+				},
+				{
+					"id": "modeInfo",
+					"name": "Mode",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Mode en cours : le nom de l'un des modes ci-dessous, tel que votre équipement le donne"
+				},
+				{
+					"id": "modes",
+					"name": "Modes",
+					"required": false,
+					"category": "cmdList",
+					"description": "Liste d'actions, une par mode ou par vitesse (Petite vitesse, Grande vitesse, Auto...)",
+					"options": {
+						"type": "action",
+						"subtype": "other",
+						"hasIcon": false,
+						"hasImage": true,
+						"hasName": true
+					}
+				},
+				{
+					"id": "powerInfo",
+					"name": "Puissance",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Puissance consommée"
+				},
+				{
+					"id": "image",
+					"name": "Image",
+					"required": false,
+					"category": "img"
+				},
+				{
+					"id": "statusImages",
+					"name": "Images sous conditions",
+					"required": false,
+					"category": "ifImgs"
+				},
+				{
+					"id": "moreWidgets",
+					"name": "Widgets supplémentaires",
+					"category": "widgets",
+					"description": "Widgets supplémentaires affichés dans la vue détails"
+				},
+				{
+					"id": "display",
+					"name": "Affichage forcé",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "widget",
+							"name": "Carte"
+						},
+						{
+							"id": "miniWidget",
+							"name": "Vignette"
+						},
+						{
+							"id": "bigWidget",
+							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
+							"id": "detail",
+							"name": "Détail"
+						}
+					],
+					"description": "Affichage forcé du widget"
+				},
+				{
+					"id": "hideControlDevice",
+					"name": "Masquer l'appareil",
+					"category": "binary",
+					"description": "[Android 11+] Ne pas remonter ce widget dans les appareils contrôlés par Android"
+				},
+				{
+					"id": "allowOnUnlock",
+					"name": "Contrôle depuis l'écran de verrouillage",
+					"category": "binary",
+					"description": "[Android 13+] Autorise le contrôle de l'appareil depuis l'écran de verrouillage"
+				}
+			]
+		},
+		{
+			"type": "water-heater",
+			"name": "Chauffe-eau",
+			"img": "waterHeater.webp",
+			"description": "Gère un chauffe-eau ou un ballon d'eau chaude : température, chauffe, modes et consommation",
+			"variables": [
+				{
+					"name": "room",
+					"descr": "Pièce"
+				},
+				{
+					"name": "statusText",
+					"descr": "Etat affiché par le widget"
+				},
+				{
+					"name": "value",
+					"descr": "Température de l'eau"
+				},
+				{
+					"name": "setpoint",
+					"descr": "Consigne"
+				},
+				{
+					"name": "level",
+					"descr": "Eau chaude disponible"
+				},
+				{
+					"name": "mode",
+					"descr": "Mode en cours"
+				},
+				{
+					"name": "power",
+					"descr": "Puissance"
+				},
+				{
+					"name": "energy",
+					"descr": "Consommation du jour"
+				}
+			],
+			"options": [
+				{
+					"id": "name",
+					"name": "Nom",
+					"required": true,
+					"category": "string"
+				},
+				{
+					"id": "nameDisplayed",
+					"name": "Nom d'affichage",
+					"description": "Nom affiché sur les pages de configuration. Si vide, alors le nom est utilisé.",
+					"category": "string"
+				},
+				{
+					"id": "subtitle",
+					"name": "Sous-titre",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "room",
+							"name": "Pièce"
+						},
+						{
+							"id": "elapsedTime",
+							"name": "Temps écoulé"
+						},
+						{
+							"id": "setpoint",
+							"name": "Consigne"
+						},
+						{
+							"id": "level",
+							"name": "Eau chaude disponible"
+						},
+						{
+							"id": "mode",
+							"name": "Mode"
+						},
+						{
+							"id": "power",
+							"name": "Puissance"
+						},
+						{
+							"id": "energy",
+							"name": "Consommation du jour"
+						}
+					],
+					"description": "Information supplémentaire affichée sur le widget"
+				},
+				{
+					"id": "statusInfo",
+					"name": "Etat",
+					"required": true,
+					"category": "cmd",
+					"type": "info",
+					"description": "Etat du chauffe-eau (Chauffe=1, Arrêt=0), ou un texte (Chauffe, Veille, Arrêt...)"
+				},
+				{
+					"id": "tempInfo",
+					"name": "Température de l'eau",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric"
+				},
+				{
+					"id": "setpointInfo",
+					"name": "Info Consigne",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric"
+				},
+				{
+					"id": "setpointAction",
+					"name": "Consigne",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "slider",
+					"value": "setpointInfo"
+				},
+				{
+					"id": "onAction",
+					"name": "Allumer",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo"
+				},
+				{
+					"id": "offAction",
+					"name": "Eteindre",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo"
+				},
+				{
+					"id": "levelInfo",
+					"name": "Eau chaude disponible",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Quantité d'eau chaude restante, en % ou en litres (indiquez alors le maximum de la commande)"
+				},
+				{
+					"id": "modeInfo",
+					"name": "Mode",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Mode en cours : le nom de l'un des modes ci-dessous, tel que votre équipement le donne"
+				},
+				{
+					"id": "modes",
+					"name": "Modes",
+					"required": false,
+					"category": "cmdList",
+					"description": "Liste d'actions, une par mode (Auto, Forcé, Absence...)",
+					"options": {
+						"type": "action",
+						"subtype": "other",
+						"hasIcon": false,
+						"hasImage": true,
+						"hasName": true
+					}
+				},
+				{
+					"id": "powerInfo",
+					"name": "Puissance",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Puissance consommée"
+				},
+				{
+					"id": "energyInfo",
+					"name": "Consommation du jour",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Énergie consommée aujourd'hui"
+				},
+				{
+					"id": "image",
+					"name": "Image",
+					"required": false,
+					"category": "img"
+				},
+				{
+					"id": "statusImages",
+					"name": "Images sous conditions",
+					"required": false,
+					"category": "ifImgs"
+				},
+				{
+					"id": "moreWidgets",
+					"name": "Widgets supplémentaires",
+					"category": "widgets",
+					"description": "Widgets supplémentaires affichés dans la vue détails"
+				},
+				{
+					"id": "display",
+					"name": "Affichage forcé",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "widget",
+							"name": "Carte"
+						},
+						{
+							"id": "miniWidget",
+							"name": "Vignette"
+						},
+						{
+							"id": "bigWidget",
+							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
+							"id": "detail",
+							"name": "Détail"
+						}
+					],
+					"description": "Affichage forcé du widget"
+				},
+				{
+					"id": "hideControlDevice",
+					"name": "Masquer l'appareil",
+					"category": "binary",
+					"description": "[Android 11+] Ne pas remonter ce widget dans les appareils contrôlés par Android"
+				},
+				{
+					"id": "allowOnUnlock",
+					"name": "Contrôle depuis l'écran de verrouillage",
+					"category": "binary",
+					"description": "[Android 13+] Autorise le contrôle de l'appareil depuis l'écran de verrouillage"
+				}
+			]
+		},
+		{
+			"type": "humidifier",
+			"name": "Humidificateur",
+			"img": "humidifier.webp",
+			"description": "Gère un humidificateur ou un déshumidificateur : humidité, consigne, réservoir et modes",
+			"variables": [
+				{
+					"name": "room",
+					"descr": "Pièce"
+				},
+				{
+					"name": "statusText",
+					"descr": "Etat affiché par le widget"
+				},
+				{
+					"name": "value",
+					"descr": "Humidité mesurée"
+				},
+				{
+					"name": "setpoint",
+					"descr": "Consigne"
+				},
+				{
+					"name": "level",
+					"descr": "Niveau du réservoir"
+				},
+				{
+					"name": "mode",
+					"descr": "Mode en cours"
+				},
+				{
+					"name": "power",
+					"descr": "Puissance"
+				}
+			],
+			"options": [
+				{
+					"id": "name",
+					"name": "Nom",
+					"required": true,
+					"category": "string"
+				},
+				{
+					"id": "nameDisplayed",
+					"name": "Nom d'affichage",
+					"description": "Nom affiché sur les pages de configuration. Si vide, alors le nom est utilisé.",
+					"category": "string"
+				},
+				{
+					"id": "subtitle",
+					"name": "Sous-titre",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "room",
+							"name": "Pièce"
+						},
+						{
+							"id": "elapsedTime",
+							"name": "Temps écoulé"
+						},
+						{
+							"id": "setpoint",
+							"name": "Consigne"
+						},
+						{
+							"id": "level",
+							"name": "Niveau du réservoir"
+						},
+						{
+							"id": "mode",
+							"name": "Mode"
+						},
+						{
+							"id": "power",
+							"name": "Puissance"
+						}
+					],
+					"description": "Information supplémentaire affichée sur le widget"
+				},
+				{
+					"id": "kind",
+					"name": "Type d'appareil",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "humidifier",
+							"name": "Humidificateur"
+						},
+						{
+							"id": "dehumidifier",
+							"name": "Déshumidificateur"
+						}
+					],
+					"description": "Humidificateur si vide"
+				},
+				{
+					"id": "statusInfo",
+					"name": "Etat",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Etat de l'appareil (En marche=1, Arrêt=0)"
+				},
+				{
+					"id": "humidityInfo",
+					"name": "Humidité mesurée",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Humidité de la pièce en %"
+				},
+				{
+					"id": "setpointInfo",
+					"name": "Info Consigne",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Humidité demandée en %",
+					"generic_type": "HUMIDITY_SETPOINT"
+				},
+				{
+					"id": "setpointAction",
+					"name": "Consigne",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "slider",
+					"value": "setpointInfo",
+					"generic_type": "HUMIDITY_SET_SETPOINT"
+				},
+				{
+					"id": "onAction",
+					"name": "Allumer",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo"
+				},
+				{
+					"id": "offAction",
+					"name": "Eteindre",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo"
+				},
+				{
+					"id": "tankInfo",
+					"name": "Réservoir",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Niveau d'eau en %, ou alerte (1 = réservoir vide pour un humidificateur, plein pour un déshumidificateur)"
+				},
+				{
+					"id": "modeInfo",
+					"name": "Mode",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Mode en cours : le nom de l'un des modes ci-dessous, tel que votre équipement le donne"
+				},
+				{
+					"id": "modes",
+					"name": "Modes",
+					"required": false,
+					"category": "cmdList",
+					"description": "Liste d'actions, une par mode (Auto, Nuit, Turbo...)",
+					"options": {
+						"type": "action",
+						"subtype": "other",
+						"hasIcon": false,
+						"hasImage": true,
+						"hasName": true
+					}
+				},
+				{
+					"id": "powerInfo",
+					"name": "Puissance",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Puissance consommée"
+				},
+				{
+					"id": "image",
+					"name": "Image",
+					"required": false,
+					"category": "img"
+				},
+				{
+					"id": "statusImages",
+					"name": "Images sous conditions",
+					"required": false,
+					"category": "ifImgs"
+				},
+				{
+					"id": "moreWidgets",
+					"name": "Widgets supplémentaires",
+					"category": "widgets",
+					"description": "Widgets supplémentaires affichés dans la vue détails"
+				},
+				{
+					"id": "display",
+					"name": "Affichage forcé",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "widget",
+							"name": "Carte"
+						},
+						{
+							"id": "miniWidget",
+							"name": "Vignette"
+						},
+						{
+							"id": "bigWidget",
+							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
+							"id": "detail",
+							"name": "Détail"
+						}
+					],
+					"description": "Affichage forcé du widget"
+				},
+				{
+					"id": "hideControlDevice",
+					"name": "Masquer l'appareil",
+					"category": "binary",
+					"description": "[Android 11+] Ne pas remonter ce widget dans les appareils contrôlés par Android"
+				},
+				{
+					"id": "allowOnUnlock",
+					"name": "Contrôle depuis l'écran de verrouillage",
+					"category": "binary",
+					"description": "[Android 13+] Autorise le contrôle de l'appareil depuis l'écran de verrouillage"
+				}
+			]
+		},
+		{
+			"type": "valve",
+			"name": "Vanne / arrosage",
+			"img": "valve.webp",
+			"description": "Gère une vanne d'eau, de gaz ou d'arrosage : ouverture, durée, débit et humidité du sol",
+			"variables": [
+				{
+					"name": "room",
+					"descr": "Pièce"
+				},
+				{
+					"name": "statusText",
+					"descr": "Etat affiché par le widget"
+				},
+				{
+					"name": "remaining",
+					"descr": "Temps restant"
+				},
+				{
+					"name": "flow",
+					"descr": "Débit d'eau"
+				},
+				{
+					"name": "volume",
+					"descr": "Volume d'eau"
+				},
+				{
+					"name": "moisture",
+					"descr": "Humidité du sol"
+				},
+				{
+					"name": "battery",
+					"descr": "Niveau de batterie"
+				},
+				{
+					"name": "power",
+					"descr": "Puissance"
+				}
+			],
+			"options": [
+				{
+					"id": "name",
+					"name": "Nom",
+					"required": true,
+					"category": "string"
+				},
+				{
+					"id": "nameDisplayed",
+					"name": "Nom d'affichage",
+					"description": "Nom affiché sur les pages de configuration. Si vide, alors le nom est utilisé.",
+					"category": "string"
+				},
+				{
+					"id": "subtitle",
+					"name": "Sous-titre",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "room",
+							"name": "Pièce"
+						},
+						{
+							"id": "elapsedTime",
+							"name": "Temps écoulé"
+						},
+						{
+							"id": "moisture",
+							"name": "Humidité du sol"
+						},
+						{
+							"id": "volume",
+							"name": "Volume d'eau"
+						},
+						{
+							"id": "flow",
+							"name": "Débit d'eau"
+						},
+						{
+							"id": "battery",
+							"name": "Batterie"
+						}
+					],
+					"description": "Information supplémentaire affichée sur le widget"
+				},
+				{
+					"id": "kind",
+					"name": "Type de vanne",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "garden",
+							"name": "Arrosage"
+						},
+						{
+							"id": "water",
+							"name": "Eau"
+						},
+						{
+							"id": "gas",
+							"name": "Gaz"
+						}
+					],
+					"description": "Arrosage si vide"
+				},
+				{
+					"id": "statusInfo",
+					"name": "Etat",
+					"required": true,
+					"category": "cmd",
+					"type": "info",
+					"description": "Etat de la vanne (Ouverte=1, Fermée=0), ou son ouverture en %"
+				},
+				{
+					"id": "openAction",
+					"name": "Ouvrir",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo"
+				},
+				{
+					"id": "closeAction",
+					"name": "Fermer",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo"
+				},
+				{
+					"id": "stopAction",
+					"name": "Arrêter",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"description": "Arrête la vanne en cours de mouvement"
+				},
+				{
+					"id": "positionAction",
+					"name": "Régler l'ouverture",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "slider",
+					"value": "statusInfo",
+					"description": "Curseur d'ouverture, pour une vanne dont l'état donne l'ouverture en %"
+				},
+				{
+					"id": "durationAction",
+					"name": "Ouvrir pendant",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "slider",
+					"description": "Curseur qui ouvre la vanne pour une durée, en minutes"
+				},
+				{
+					"id": "remainingInfo",
+					"name": "Temps restant",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Temps restant avant la fermeture, en minutes (ou en secondes si c'est l'unité de la commande)"
+				},
+				{
+					"id": "flowInfo",
+					"name": "Débit d'eau",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric"
+				},
+				{
+					"id": "volumeInfo",
+					"name": "Volume d'eau",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Volume d'eau du jour ou du dernier arrosage"
+				},
+				{
+					"id": "moistureInfo",
+					"name": "Humidité du sol",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric"
+				},
+				{
+					"id": "batteryInfo",
+					"name": "Batterie",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Niveau de batterie en %"
+				},
+				{
+					"id": "image",
+					"name": "Image",
+					"required": false,
+					"category": "img"
+				},
+				{
+					"id": "statusImages",
+					"name": "Images sous conditions",
+					"required": false,
+					"category": "ifImgs"
+				},
+				{
+					"id": "moreWidgets",
+					"name": "Widgets supplémentaires",
+					"category": "widgets",
+					"description": "Widgets supplémentaires affichés dans la vue détails"
+				},
+				{
+					"id": "display",
+					"name": "Affichage forcé",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "widget",
+							"name": "Carte"
+						},
+						{
+							"id": "miniWidget",
+							"name": "Vignette"
+						},
+						{
+							"id": "bigWidget",
+							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
+							"id": "detail",
+							"name": "Détail"
+						}
+					],
+					"description": "Affichage forcé du widget"
+				},
+				{
+					"id": "hideControlDevice",
+					"name": "Masquer l'appareil",
+					"category": "binary",
+					"description": "[Android 11+] Ne pas remonter ce widget dans les appareils contrôlés par Android"
+				},
+				{
+					"id": "allowOnUnlock",
+					"name": "Contrôle depuis l'écran de verrouillage",
+					"category": "binary",
+					"description": "[Android 13+] Autorise le contrôle de l'appareil depuis l'écran de verrouillage"
+				}
+			]
+		},
+		{
+			"type": "presence",
+			"name": "Présence",
+			"img": "presence.webp",
+			"description": "Montre qui est à la maison",
+			"variables": [
+				{
+					"name": "room",
+					"descr": "Pièce"
+				},
+				{
+					"name": "statusText",
+					"descr": "Etat affiché par le widget"
+				},
+				{
+					"name": "home",
+					"descr": "Noms des personnes présentes"
+				},
+				{
+					"name": "away",
+					"descr": "Noms des personnes absentes"
+				},
+				{
+					"name": "count",
+					"descr": "Nombre de personnes présentes"
+				}
+			],
+			"options": [
+				{
+					"id": "name",
+					"name": "Nom",
+					"required": true,
+					"category": "string"
+				},
+				{
+					"id": "nameDisplayed",
+					"name": "Nom d'affichage",
+					"description": "Nom affiché sur les pages de configuration. Si vide, alors le nom est utilisé.",
+					"category": "string"
+				},
+				{
+					"id": "subtitle",
+					"name": "Sous-titre",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "room",
+							"name": "Pièce"
+						},
+						{
+							"id": "elapsedTime",
+							"name": "Temps écoulé"
+						},
+						{
+							"id": "home",
+							"name": "Personnes présentes"
+						},
+						{
+							"id": "away",
+							"name": "Personnes absentes"
+						}
+					],
+					"description": "Information supplémentaire affichée sur le widget"
+				},
+				{
+					"id": "persons",
+					"name": "Personnes",
+					"required": true,
+					"category": "cmdList",
+					"description": "Une info par personne : 1 si elle est à la maison, 0 si elle est absente, ou le nom du lieu où elle se trouve. Donnez à chacune un nom et, si vous le voulez, une photo",
+					"options": {
+						"type": "info",
+						"hasIcon": false,
+						"hasImage": true,
+						"hasName": true
+					}
+				},
+				{
+					"id": "image",
+					"name": "Image",
+					"required": false,
+					"category": "img"
+				},
+				{
+					"id": "statusImages",
+					"name": "Images sous conditions",
+					"required": false,
+					"category": "ifImgs"
+				},
+				{
+					"id": "moreWidgets",
+					"name": "Widgets supplémentaires",
+					"category": "widgets",
+					"description": "Widgets supplémentaires affichés dans la vue détails"
+				},
+				{
+					"id": "display",
+					"name": "Affichage forcé",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "widget",
+							"name": "Carte"
+						},
+						{
+							"id": "miniWidget",
+							"name": "Vignette"
+						},
+						{
+							"id": "bigWidget",
+							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
+							"id": "detail",
+							"name": "Détail"
+						}
+					],
+					"description": "Affichage forcé du widget"
+				},
+				{
+					"id": "hideControlDevice",
+					"name": "Masquer l'appareil",
+					"category": "binary",
+					"description": "[Android 11+] Ne pas remonter ce widget dans les appareils contrôlés par Android"
+				}
+			]
+		},
+		{
+			"type": "timer",
+			"name": "Minuteur",
+			"img": "timer.webp",
+			"description": "Affiche et commande un minuteur ou un compte à rebours",
+			"variables": [
+				{
+					"name": "room",
+					"descr": "Pièce"
+				},
+				{
+					"name": "statusText",
+					"descr": "Etat affiché par le widget"
+				},
+				{
+					"name": "remaining",
+					"descr": "Temps restant"
+				},
+				{
+					"name": "duration",
+					"descr": "Durée totale"
+				}
+			],
+			"options": [
+				{
+					"id": "name",
+					"name": "Nom",
+					"required": true,
+					"category": "string"
+				},
+				{
+					"id": "nameDisplayed",
+					"name": "Nom d'affichage",
+					"description": "Nom affiché sur les pages de configuration. Si vide, alors le nom est utilisé.",
+					"category": "string"
+				},
+				{
+					"id": "subtitle",
+					"name": "Sous-titre",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "room",
+							"name": "Pièce"
+						},
+						{
+							"id": "elapsedTime",
+							"name": "Temps écoulé"
+						},
+						{
+							"id": "duration",
+							"name": "Durée totale"
+						}
+					],
+					"description": "Information supplémentaire affichée sur le widget"
+				},
+				{
+					"id": "remainingInfo",
+					"name": "Temps restant",
+					"required": true,
+					"category": "cmd",
+					"type": "info",
+					"description": "Temps restant, en secondes ou en minutes (voir Unité), ou au format hh:mm:ss",
+					"generic_type": "TIMER"
+				},
+				{
+					"id": "stateInfo",
+					"name": "Etat",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Etat du minuteur (En cours=1, En pause=0). Sans lui, un minuteur auquel il reste du temps est en cours",
+					"generic_type": "TIMER_STATE"
+				},
+				{
+					"id": "durationInfo",
+					"name": "Durée totale",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Durée programmée, dans la même unité que le temps restant"
+				},
+				{
+					"id": "setAction",
+					"name": "Démarrer",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "slider",
+					"value": "remainingInfo",
+					"description": "Curseur qui lance le minuteur pour la durée choisie",
+					"generic_type": "SET_TIMER"
+				},
+				{
+					"id": "pauseAction",
+					"name": "Mettre en pause",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"generic_type": "TIMER_PAUSE"
+				},
+				{
+					"id": "resumeAction",
+					"name": "Reprendre",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"generic_type": "TIMER_RESUME"
+				},
+				{
+					"id": "cancelAction",
+					"name": "Annuler",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"description": "Arrête le minuteur et le remet à zéro"
+				},
+				{
+					"id": "unit",
+					"name": "Unité",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "seconds",
+							"name": "Secondes"
+						},
+						{
+							"id": "minutes",
+							"name": "Minutes"
+						}
+					],
+					"description": "Unité des durées. Si vide, c'est celle des commandes, ou les secondes"
+				},
+				{
+					"id": "image",
+					"name": "Image",
+					"required": false,
+					"category": "img"
+				},
+				{
+					"id": "statusImages",
+					"name": "Images sous conditions",
+					"required": false,
+					"category": "ifImgs"
+				},
+				{
+					"id": "moreWidgets",
+					"name": "Widgets supplémentaires",
+					"category": "widgets",
+					"description": "Widgets supplémentaires affichés dans la vue détails"
+				},
+				{
+					"id": "display",
+					"name": "Affichage forcé",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "widget",
+							"name": "Carte"
+						},
+						{
+							"id": "miniWidget",
+							"name": "Vignette"
+						},
+						{
+							"id": "bigWidget",
+							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
+							"id": "detail",
+							"name": "Détail"
+						}
+					],
+					"description": "Affichage forcé du widget"
+				},
+				{
+					"id": "hideControlDevice",
+					"name": "Masquer l'appareil",
+					"category": "binary",
+					"description": "[Android 11+] Ne pas remonter ce widget dans les appareils contrôlés par Android"
+				},
+				{
+					"id": "allowOnUnlock",
+					"name": "Contrôle depuis l'écran de verrouillage",
+					"category": "binary",
+					"description": "[Android 13+] Autorise le contrôle de l'appareil depuis l'écran de verrouillage"
+				}
+			]
+		},
+		{
+			"type": "counter",
+			"name": "Compteur",
+			"img": "counter.webp",
+			"description": "Affiche un compteur, avec un objectif et des boutons pour ajouter, enlever ou remettre à zéro",
+			"variables": [
+				{
+					"name": "room",
+					"descr": "Pièce"
+				},
+				{
+					"name": "statusText",
+					"descr": "Etat affiché par le widget"
+				},
+				{
+					"name": "value",
+					"descr": "Valeur"
+				},
+				{
+					"name": "goal",
+					"descr": "Objectif"
+				}
+			],
+			"options": [
+				{
+					"id": "name",
+					"name": "Nom",
+					"required": true,
+					"category": "string"
+				},
+				{
+					"id": "nameDisplayed",
+					"name": "Nom d'affichage",
+					"description": "Nom affiché sur les pages de configuration. Si vide, alors le nom est utilisé.",
+					"category": "string"
+				},
+				{
+					"id": "subtitle",
+					"name": "Sous-titre",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "room",
+							"name": "Pièce"
+						},
+						{
+							"id": "elapsedTime",
+							"name": "Temps écoulé"
+						},
+						{
+							"id": "goal",
+							"name": "Objectif"
+						}
+					],
+					"description": "Information supplémentaire affichée sur le widget"
+				},
+				{
+					"id": "statusInfo",
+					"name": "Valeur",
+					"required": true,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Valeur du compteur"
+				},
+				{
+					"id": "plusAction",
+					"name": "Ajouter",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo"
+				},
+				{
+					"id": "minusAction",
+					"name": "Enlever",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo"
+				},
+				{
+					"id": "resetAction",
+					"name": "Remettre à zéro",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo"
+				},
+				{
+					"id": "goal",
+					"name": "Objectif",
+					"required": false,
+					"category": "string",
+					"description": "Valeur à atteindre (un nombre) : le widget montre alors la progression"
+				},
+				{
+					"id": "image",
+					"name": "Image",
+					"required": false,
+					"category": "img"
+				},
+				{
+					"id": "statusImages",
+					"name": "Images sous conditions",
+					"required": false,
+					"category": "ifImgs"
+				},
+				{
+					"id": "moreWidgets",
+					"name": "Widgets supplémentaires",
+					"category": "widgets",
+					"description": "Widgets supplémentaires affichés dans la vue détails"
+				},
+				{
+					"id": "display",
+					"name": "Affichage forcé",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "widget",
+							"name": "Carte"
+						},
+						{
+							"id": "miniWidget",
+							"name": "Vignette"
+						},
+						{
+							"id": "bigWidget",
+							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
+							"id": "detail",
+							"name": "Détail"
+						}
+					],
+					"description": "Affichage forcé du widget"
+				},
+				{
+					"id": "hideControlDevice",
+					"name": "Masquer l'appareil",
+					"category": "binary",
+					"description": "[Android 11+] Ne pas remonter ce widget dans les appareils contrôlés par Android"
+				},
+				{
+					"id": "allowOnUnlock",
+					"name": "Contrôle depuis l'écran de verrouillage",
+					"category": "binary",
+					"description": "[Android 13+] Autorise le contrôle de l'appareil depuis l'écran de verrouillage"
+				}
+			]
+		},
+		{
+			"type": "tv-remote",
+			"name": "Télécommande",
+			"img": "tvRemote.webp",
+			"description": "Télécommande d'un téléviseur ou d'un boîtier : navigation, volume, chaînes, lecture et sources",
+			"variables": [
+				{
+					"name": "room",
+					"descr": "Pièce"
+				},
+				{
+					"name": "statusText",
+					"descr": "Etat affiché par le widget"
+				},
+				{
+					"name": "app",
+					"descr": "Application ou source en cours"
+				},
+				{
+					"name": "channel",
+					"descr": "Chaîne"
+				}
+			],
+			"options": [
+				{
+					"id": "name",
+					"name": "Nom",
+					"required": true,
+					"category": "string"
+				},
+				{
+					"id": "nameDisplayed",
+					"name": "Nom d'affichage",
+					"description": "Nom affiché sur les pages de configuration. Si vide, alors le nom est utilisé.",
+					"category": "string"
+				},
+				{
+					"id": "subtitle",
+					"name": "Sous-titre",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "room",
+							"name": "Pièce"
+						},
+						{
+							"id": "elapsedTime",
+							"name": "Temps écoulé"
+						},
+						{
+							"id": "app",
+							"name": "Application ou source"
+						},
+						{
+							"id": "channel",
+							"name": "Chaîne"
+						}
+					],
+					"description": "Information supplémentaire affichée sur le widget"
+				},
+				{
+					"id": "statusInfo",
+					"name": "Etat",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Etat de l'appareil (Allumé=1, Eteint=0)"
+				},
+				{
+					"id": "onAction",
+					"name": "Allumer",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo"
+				},
+				{
+					"id": "offAction",
+					"name": "Eteindre",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo"
+				},
+				{
+					"id": "toggleAction",
+					"name": "Marche / arrêt",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo",
+					"description": "Une seule touche pour allumer et éteindre"
+				},
+				{
+					"id": "upAction",
+					"name": "Haut",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other"
+				},
+				{
+					"id": "downAction",
+					"name": "Bas",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other"
+				},
+				{
+					"id": "leftAction",
+					"name": "Gauche",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other"
+				},
+				{
+					"id": "rightAction",
+					"name": "Droite",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other"
+				},
+				{
+					"id": "okAction",
+					"name": "OK",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other"
+				},
+				{
+					"id": "backAction",
+					"name": "Retour",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other"
+				},
+				{
+					"id": "homeAction",
+					"name": "Accueil",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other"
+				},
+				{
+					"id": "menuAction",
+					"name": "Menu",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other"
+				},
+				{
+					"id": "volumeUpAction",
+					"name": "Volume +",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other"
+				},
+				{
+					"id": "volumeDownAction",
+					"name": "Volume -",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other"
+				},
+				{
+					"id": "muteAction",
+					"name": "Muet",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other"
+				},
+				{
+					"id": "muteInfo",
+					"name": "Info Muet",
+					"required": false,
+					"category": "cmd",
+					"type": "info"
+				},
+				{
+					"id": "channelUpAction",
+					"name": "Chaîne suivante",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other"
+				},
+				{
+					"id": "channelDownAction",
+					"name": "Chaîne précédente",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other"
+				},
+				{
+					"id": "channelAction",
+					"name": "Numéro de chaîne",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "slider",
+					"description": "Curseur qui change de chaîne : le widget affiche un clavier numérique"
+				},
+				{
+					"id": "channelInfo",
+					"name": "Info Chaîne",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Chaîne en cours"
+				},
+				{
+					"id": "rewindAction",
+					"name": "Retour rapide",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other"
+				},
+				{
+					"id": "playAction",
+					"name": "Lecture",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other"
+				},
+				{
+					"id": "pauseAction",
+					"name": "Pause",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other"
+				},
+				{
+					"id": "stopAction",
+					"name": "Stop",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other"
+				},
+				{
+					"id": "forwardAction",
+					"name": "Avance rapide",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other"
+				},
+				{
+					"id": "appInfo",
+					"name": "Application ou source",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Application ou source en cours"
+				},
+				{
+					"id": "actions",
+					"name": "Sources et raccourcis",
+					"required": false,
+					"category": "cmdList",
+					"description": "Liste d'actions : applications, sources HDMI, chaînes favorites...",
+					"options": {
+						"type": "action",
+						"subtype": "other",
+						"hasIcon": false,
+						"hasImage": true,
+						"hasName": true
+					}
+				},
+				{
+					"id": "image",
+					"name": "Image",
+					"required": false,
+					"category": "img"
+				},
+				{
+					"id": "statusImages",
+					"name": "Images sous conditions",
+					"required": false,
+					"category": "ifImgs"
+				},
+				{
+					"id": "moreWidgets",
+					"name": "Widgets supplémentaires",
+					"category": "widgets",
+					"description": "Widgets supplémentaires affichés dans la vue détails"
+				},
+				{
+					"id": "display",
+					"name": "Affichage forcé",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "widget",
+							"name": "Carte"
+						},
+						{
+							"id": "miniWidget",
+							"name": "Vignette"
+						},
+						{
+							"id": "bigWidget",
+							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
+							"id": "detail",
+							"name": "Détail"
+						}
+					],
+					"description": "Affichage forcé du widget"
+				},
+				{
+					"id": "hideControlDevice",
+					"name": "Masquer l'appareil",
+					"category": "binary",
+					"description": "[Android 11+] Ne pas remonter ce widget dans les appareils contrôlés par Android"
+				},
+				{
+					"id": "allowOnUnlock",
+					"name": "Contrôle depuis l'écran de verrouillage",
+					"category": "binary",
+					"description": "[Android 13+] Autorise le contrôle de l'appareil depuis l'écran de verrouillage"
+				}
+			]
+		},
+		{
+			"type": "robot",
+			"name": "Robot",
+			"img": "robotVacuum.webp",
+			"description": "Gère un robot aspirateur ou un robot tondeuse : état, batterie, démarrage, retour à la base, pièces et programmes",
+			"variables": [
+				{
+					"name": "room",
+					"descr": "Pièce"
+				},
+				{
+					"name": "statusText",
+					"descr": "Etat affiché par le widget"
+				},
+				{
+					"name": "battery",
+					"descr": "Niveau de batterie"
+				},
+				{
+					"name": "place",
+					"descr": "Pièce en cours de nettoyage"
+				},
+				{
+					"name": "error",
+					"descr": "Erreur en cours"
+				},
+				{
+					"name": "mode",
+					"descr": "Mode en cours"
+				},
+				{
+					"name": "area",
+					"descr": "Surface nettoyée ou tondue"
+				},
+				{
+					"name": "duration",
+					"descr": "Durée"
+				}
+			],
+			"options": [
+				{
+					"id": "name",
+					"name": "Nom",
+					"required": true,
+					"category": "string"
+				},
+				{
+					"id": "nameDisplayed",
+					"name": "Nom d'affichage",
+					"description": "Nom affiché sur les pages de configuration. Si vide, alors le nom est utilisé.",
+					"category": "string"
+				},
+				{
+					"id": "subtitle",
+					"name": "Sous-titre",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "room",
+							"name": "Pièce"
+						},
+						{
+							"id": "elapsedTime",
+							"name": "Temps écoulé"
+						},
+						{
+							"id": "battery",
+							"name": "Batterie"
+						},
+						{
+							"id": "mode",
+							"name": "Mode"
+						},
+						{
+							"id": "area",
+							"name": "Surface"
+						},
+						{
+							"id": "duration",
+							"name": "Durée"
+						}
+					],
+					"description": "Information supplémentaire affichée sur le widget"
+				},
+				{
+					"id": "kind",
+					"name": "Type d'appareil",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "vacuum",
+							"name": "Robot aspirateur"
+						},
+						{
+							"id": "mower",
+							"name": "Robot tondeuse"
+						}
+					],
+					"description": "Robot aspirateur si vide"
+				},
+				{
+					"id": "statusInfo",
+					"name": "Etat",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Ce que fait le robot : un texte (Nettoyage, En charge, docked...), le code d'un Roborock, d'un Xiaomi ou d'un Landroid, ou En marche=1"
+				},
+				{
+					"id": "dockInfo",
+					"name": "Sur sa base",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Sur sa base=1. Utile si l'état ne le dit pas",
+					"generic_type": "DOCK_STATE"
+				},
+				{
+					"id": "batteryInfo",
+					"name": "Batterie",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Niveau de batterie en %",
+					"generic_type": "BATTERY"
+				},
+				{
+					"id": "chargingInfo",
+					"name": "En charge",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "En charge=1",
+					"generic_type": "BATTERY_CHARGING"
+				},
+				{
+					"id": "startAction",
+					"name": "Démarrer",
+					"required": true,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo"
+				},
+				{
+					"id": "resumeAction",
+					"name": "Reprendre",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo",
+					"description": "Reprendre après une pause, si ce n'est pas la même commande que Démarrer"
+				},
+				{
+					"id": "pauseAction",
+					"name": "Mettre en pause",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo"
+				},
+				{
+					"id": "stopAction",
+					"name": "Arrêter",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo"
+				},
+				{
+					"id": "dockAction",
+					"name": "Retour à la base",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo",
+					"generic_type": "DOCK"
+				},
+				{
+					"id": "locateAction",
+					"name": "Localiser",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"description": "Fait sonner ou parler le robot"
+				},
+				{
+					"id": "actions",
+					"name": "Pièces et programmes",
+					"required": false,
+					"category": "cmdList",
+					"description": "Liste d'actions : nettoyer la cuisine, tout l'étage, tondre les bordures...",
+					"options": {
+						"type": "action",
+						"subtype": "other",
+						"hasIcon": false,
+						"hasImage": true,
+						"hasName": true
+					}
+				},
+				{
+					"id": "modeInfo",
+					"name": "Mode",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Mode en cours : le nom de l'un des modes ci-dessous, tel que votre équipement le donne"
+				},
+				{
+					"id": "modes",
+					"name": "Modes",
+					"required": false,
+					"category": "cmdList",
+					"description": "Liste d'actions, une par mode ou par puissance d'aspiration (Silencieux, Standard, Turbo...)",
+					"options": {
+						"type": "action",
+						"subtype": "other",
+						"hasIcon": false,
+						"hasImage": true,
+						"hasName": true
+					}
+				},
+				{
+					"id": "errorInfo",
+					"name": "Erreur",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Texte de l'erreur, ou son code. Vide ou 0 sans erreur"
+				},
+				{
+					"id": "binInfo",
+					"name": "Bac à poussière plein",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Plein=1"
+				},
+				{
+					"id": "roomInfo",
+					"name": "Pièce en cours",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Nom de la pièce où se trouve le robot"
+				},
+				{
+					"id": "areaInfo",
+					"name": "Surface",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"subtype": "numeric",
+					"description": "Surface nettoyée ou tondue"
+				},
+				{
+					"id": "durationInfo",
+					"name": "Durée",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Durée du nettoyage ou de la tonte, en minutes sauf si l'unité de la commande est s ou h"
+				},
+				{
+					"id": "image",
+					"name": "Image",
+					"required": false,
+					"category": "img"
+				},
+				{
+					"id": "statusImages",
+					"name": "Images sous conditions",
+					"required": false,
+					"category": "ifImgs"
+				},
+				{
+					"id": "moreWidgets",
+					"name": "Widgets supplémentaires",
+					"category": "widgets",
+					"description": "Widgets supplémentaires affichés dans la vue détails"
+				},
+				{
+					"id": "display",
+					"name": "Affichage forcé",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "widget",
+							"name": "Carte"
+						},
+						{
+							"id": "miniWidget",
+							"name": "Vignette"
+						},
+						{
+							"id": "bigWidget",
+							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
+							"id": "detail",
+							"name": "Détail"
+						}
+					],
+					"description": "Affichage forcé du widget"
+				},
+				{
+					"id": "hideControlDevice",
+					"name": "Masquer l'appareil",
+					"category": "binary",
+					"description": "[Android 11+] Ne pas remonter ce widget dans les appareils contrôlés par Android"
+				},
+				{
+					"id": "allowOnUnlock",
+					"name": "Contrôle depuis l'écran de verrouillage",
+					"category": "binary",
+					"description": "[Android 13+] Autorise le contrôle de l'appareil depuis l'écran de verrouillage"
+				}
+			]
+		},
+		{
+			"type": "siren",
+			"name": "Sirène",
+			"img": "alarm_grey.webp",
+			"description": "Gère une sirène",
+			"variables": [
+				{
+					"name": "room",
+					"descr": "Pièce"
+				},
+				{
+					"name": "statusText",
+					"descr": "Statut 'Prête' ou 'En marche'"
+				},
+				{
+					"name": "battery",
+					"descr": "Niveau de batterie"
+				}
+			],
+			"options": [
+				{
+					"id": "name",
+					"name": "Nom",
+					"required": true,
+					"category": "string"
+				},
+				{
+					"id": "nameDisplayed",
+					"name": "Nom d'affichage",
+					"description": "Nom affiché sur les pages de configuration. Si vide, alors le nom est utilisé.",
+					"category": "string"
+				},
+				{
+					"id": "subtitle",
+					"name": "Sous-titre",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "room",
+							"name": "Pièce"
+						},
+						{
+							"id": "elapsedTime",
+							"name": "Temps écoulé"
+						}
+					],
+					"description": "Information supplémentaire affichée sur le widget"
+				},
+				{
+					"id": "statusInfo",
+					"name": "Statut",
+					"required": true,
+					"category": "cmd",
+					"type": "info",
+					"description": "Etat de la sirène (En marche=1, Prête=0)",
+					"generic_type": "SIREN_STATE"
+				},
+				{
+					"id": "onAction",
+					"name": "Déclencher",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo",
+					"description": "Déclenche la sirène. Uniquement depuis le grand widget ou la page de détails, jamais en touchant l'icône",
+					"generic_type": "SIREN_ON"
+				},
+				{
+					"id": "offAction",
+					"name": "Arrêter",
+					"required": true,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"value": "statusInfo",
+					"description": "Arrête la sirène",
+					"generic_type": "SIREN_OFF"
+				},
+				{
+					"id": "testAction",
+					"name": "Tester",
+					"required": false,
+					"category": "cmd",
+					"type": "action",
+					"subtype": "other",
+					"description": "Commande de test de la sirène, si elle en a une"
+				},
+				{
+					"id": "batteryInfo",
+					"name": "Batterie",
+					"required": false,
+					"category": "cmd",
+					"type": "info",
+					"description": "Niveau de batterie en %",
+					"generic_type": "BATTERY"
+				},
+				{
+					"id": "image",
+					"name": "Image",
+					"required": false,
+					"category": "img"
+				},
+				{
+					"id": "statusImages",
+					"name": "Images sous conditions",
+					"required": false,
+					"category": "ifImgs"
+				},
+				{
+					"id": "moreWidgets",
+					"name": "Widgets supplémentaires",
+					"category": "widgets",
+					"description": "Widgets supplémentaires affichés dans la vue détails"
+				},
+				{
+					"id": "display",
+					"name": "Affichage forcé",
+					"required": false,
+					"category": "stringList",
+					"choices": [
+						{
+							"id": "widget",
+							"name": "Carte"
+						},
+						{
+							"id": "miniWidget",
+							"name": "Vignette"
+						},
+						{
+							"id": "bigWidget",
+							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
+							"id": "detail",
+							"name": "Détail"
+						}
+					],
+					"description": "Affichage forcé du widget"
+				},
+				{
+					"id": "hideControlDevice",
+					"name": "Masquer l'appareil",
+					"category": "binary",
+					"description": "[Android 11+] Ne pas remonter ce widget dans les appareils contrôlés par Android"
+				},
+				{
+					"id": "allowOnUnlock",
+					"name": "Contrôle depuis l'écran de verrouillage",
+					"category": "binary",
+					"description": "[Android 13+] Autorise le contrôle de l'appareil depuis l'écran de verrouillage"
 				}
 			]
 		},
@@ -3708,6 +7755,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -3814,6 +7865,10 @@
 						{
 							"id": "bigWidget",
 							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
 						},
 						{
 							"id": "detail",
@@ -3935,6 +7990,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -4048,6 +8107,10 @@
 						{
 							"id": "bigWidget",
 							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
 						},
 						{
 							"id": "detail",
@@ -4197,6 +8260,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -4328,6 +8395,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -4451,6 +8522,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -4567,6 +8642,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -4669,6 +8748,10 @@
 						{
 							"id": "bigWidget",
 							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
 						},
 						{
 							"id": "detail",
@@ -4795,6 +8878,10 @@
 						{
 							"id": "bigWidget",
 							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
 						},
 						{
 							"id": "detail",
@@ -4925,6 +9012,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -5050,6 +9141,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -5140,6 +9235,10 @@
 						{
 							"id": "bigWidget",
 							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
 						},
 						{
 							"id": "detail",
@@ -5458,6 +9557,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -5685,6 +9788,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -5767,6 +9874,10 @@
 						{
 							"id": "bigWidget",
 							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
 						},
 						{
 							"id": "detail",
@@ -5997,6 +10108,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -6184,6 +10299,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -6306,6 +10425,10 @@
 							"name": "Grand widget"
 						},
 						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
+						},
+						{
 							"id": "detail",
 							"name": "Détail"
 						}
@@ -6357,7 +10480,7 @@
 				},
 				{
 					"id": "eventInfo",
-					"name": "Commande à metre à jour",
+					"name": "Commande à mettre à jour",
 					"category": "cmd",
 					"type": "info",
 					"description": "Commande info à mettre à jour"
@@ -6410,6 +10533,10 @@
 						{
 							"id": "bigWidget",
 							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
 						},
 						{
 							"id": "detail",
@@ -6708,7 +10835,7 @@
 				{
 					"id": "classicView",
 					"name": "Vue classique",
-					"description": "Utilise la vue classique Jeedom Connect",
+					"description": "Utilise la vue classique JeeConnect",
 					"category": "binary",
 					"customizable": true
 				},
@@ -6735,6 +10862,10 @@
 						{
 							"id": "bigWidget",
 							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
 						},
 						{
 							"id": "detail",
@@ -6879,6 +11010,10 @@
 						{
 							"id": "bigWidget",
 							"name": "Grand widget"
+						},
+						{
+							"id": "wideWidget",
+							"name": "Pleine largeur"
 						},
 						{
 							"id": "detail",

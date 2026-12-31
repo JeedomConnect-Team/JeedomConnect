@@ -302,6 +302,9 @@
                 "type": "info",
                 "subtype": "string",
                 "isVisible": 1,
+                "configuration": {
+                    "repeatEventManagement": "always"
+                },
                 "order": 14
             },
             {
@@ -422,6 +425,214 @@
                     "message_placeholder": "Volume (0-100)",
                     "title_disable": 1
                 }
+            }
+        ],
+        "computer": [
+            {
+                "logicalId": "isLocked",
+                "name": "Session verrouillée",
+                "type": "info",
+                "subtype": "binary",
+                "isVisible": 1,
+                "order": 3
+            },
+            {
+                "logicalId": "isScreenOn",
+                "name": "Etat écran",
+                "type": "info",
+                "subtype": "binary",
+                "isVisible": 1,
+                "order": 4
+            },
+            {
+                "logicalId": "isCharging",
+                "name": "Sur secteur",
+                "type": "info",
+                "subtype": "binary",
+                "isVisible": 1,
+                "order": 4
+            },
+            {
+                "logicalId": "lastEvent",
+                "name": "Dernier évènement",
+                "type": "info",
+                "subtype": "string",
+                "isVisible": 1,
+                "configuration": {
+                    "repeatEventManagement": "always"
+                },
+                "order": 5
+            },
+            {
+                "logicalId": "launchApp",
+                "name": "Lancer App",
+                "type": "action",
+                "subtype": "message",
+                "isVisible": 1,
+                "display": {
+                    "title_disable": "1",
+                    "message_placeholder": "Programme"
+                },
+                "order": 6
+            },
+            {
+                "logicalId": "shellExec",
+                "name": "Commande shell",
+                "type": "action",
+                "subtype": "message",
+                "isVisible": 1,
+                "display": {
+                    "title_disable": "1",
+                    "message_placeholder": "Commande à exécuter"
+                },
+                "order": 6
+            },
+            {
+                "logicalId": "play_sound",
+                "name": "Jouer un son",
+                "type": "action",
+                "subtype": "message",
+                "isVisible": 1,
+                "display": {
+                    "title_disable": "1",
+                    "message_placeholder": "Fichier/URL"
+                },
+                "order": 7
+            },
+            {
+                "logicalId": "setVolume",
+                "name": "Modifier Volume",
+                "type": "action",
+                "subtype": "message",
+                "isVisible": 1,
+                "display": {
+                    "title_disable": "1",
+                    "message_placeholder": "Volume (0-100)"
+                },
+                "order": 7
+            },
+            {
+                "logicalId": "volume",
+                "name": "Volume actuel",
+                "type": "info",
+                "subtype": "numeric",
+                "isVisible": 1,
+                "unite": "%",
+                "order": 8
+            },
+            {
+                "logicalId": "ringerMode",
+                "name": "Mode sonnerie",
+                "type": "action",
+                "subtype": "message",
+                "isVisible": 1,
+                "configuration": {
+                    "listValueToCreate": "silent;normal"
+                },
+                "display": {
+                    "title_with_list": "1",
+                    "title_disable": "1",
+                    "message_disable": "1",
+                    "title_placeholder": "Mode"
+                },
+                "order": 8
+            },
+            {
+                "logicalId": "screenOn",
+                "name": "Allumer écran",
+                "type": "action",
+                "subtype": "other",
+                "isVisible": 1,
+                "display": {
+                    "title_disable": "1"
+                },
+                "updateCmd": "isScreenOn",
+                "order": 14
+            },
+            {
+                "logicalId": "screenOff",
+                "name": "Eteindre écran",
+                "type": "action",
+                "subtype": "other",
+                "isVisible": 1,
+                "display": {
+                    "title_disable": "1"
+                },
+                "updateCmd": "isScreenOn",
+                "order": 14
+            },
+            {
+                "logicalId": "networkType",
+                "name": "Type de réseau",
+                "type": "info",
+                "subtype": "string",
+                "isVisible": 1,
+                "order": 14
+            },
+            {
+                "logicalId": "wifiEnabled",
+                "name": "Etat Wifi",
+                "type": "info",
+                "subtype": "binary",
+                "isVisible": 1,
+                "order": 14
+            },
+            {
+                "logicalId": "ssid",
+                "name": "Réseau wifi (SSID)",
+                "type": "info",
+                "subtype": "string",
+                "isVisible": 1,
+                "order": 14
+            },
+            {
+                "logicalId": "ipAddress",
+                "name": "Adresse IP",
+                "type": "info",
+                "subtype": "string",
+                "isVisible": 1,
+                "order": 14
+            },
+            {
+                "logicalId": "diskFree",
+                "name": "Disque libre",
+                "type": "info",
+                "subtype": "numeric",
+                "isVisible": 1,
+                "unite": "Go",
+                "order": 14
+            },
+            {
+                "logicalId": "diskSize",
+                "name": "Taille du disque",
+                "type": "info",
+                "subtype": "numeric",
+                "isVisible": 1,
+                "unite": "Go",
+                "order": 14
+            },
+            {
+                "logicalId": "getDeviceInfos",
+                "name": "Obtenir infos",
+                "type": "action",
+                "subtype": "other",
+                "isVisible": 1,
+                "display": {
+                    "title_disable": "1"
+                },
+                "order": 14
+            },
+            {
+                "logicalId": "eraseData",
+                "name": "Effacer données",
+                "type": "action",
+                "subtype": "message",
+                "isVisible": 1,
+                "display": {
+                    "message_placeholder": "Remplir avec 'erase'",
+                    "title_disable": "1"
+                },
+                "order": 14
             }
         ]
     },

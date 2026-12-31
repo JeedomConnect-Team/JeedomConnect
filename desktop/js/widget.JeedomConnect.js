@@ -378,7 +378,7 @@ function refreshAddWidgets() {
 
     (type == 'jc') ? $('.searchForJCeq').show() : $('.searchForJCeq').hide();
 
-    $("#widgetImg").attr("src", "plugins/JeedomConnect/data/img/" + widget.img);
+    $("#widgetImg").attr("src", jcTypeImg(type, itemType == 'component'));
 
     $("#widgetDescription").html(widget.description);
 
@@ -1010,7 +1010,13 @@ function refreshWidgetOption() {
 }
 
 function saveCmdList() {
+    var isInfoList = $("#cmdList-option").data('cmd-options')?.type == 'info';
     cmdCat.forEach(item => {
+        // a name typed isn't lost when another command is added, moved or removed
+        if (isInfoList) {
+            item['name'] = $('.jcCmdListOptions[data-id="custom-name-' + item.id + '"][data-index="' + item.index + '"]').val() || item.name;
+        }
+        if ($("#cmdList-option").data('cmd-options')?.hasColor) item['color'] = getCmdListColor(item);
         item.image = htmlToIcon($('.jcCmdListOptions[data-id="icon-' + item.id + '"][data-index="' + item.index + '"]').children().first());
         item['confirm'] = $('.jcCmdListOptions[data-id="confirm-' + item.id + '"][data-index="' + item.index + '"]').is(':checked') || undefined;
 
@@ -1036,9 +1042,53 @@ function saveCmdList() {
 }
 
 
+/** color of an item of a list (calendars), undefined when none is chosen */
+function getCmdListColor(item) {
+    var color = ($('.jcCmdListOptions[data-id="item-color-' + item.id + '"][data-index="' + item.index + '"]').val() || '').trim();
+    return /^#[0-9a-f]{6}$/i.test(color) ? color : undefined;
+}
+
+/** calendar widget: choice among the calendars of the Agenda plugin rather than among every command */
+function addCalendarOption(optionsJson) {
+    $.post({
+        url: "plugins/JeedomConnect/core/ajax/jeedomConnect.ajax.php",
+        data: { action: 'getCalendars' },
+        cache: false,
+        dataType: 'json',
+        success: function (data) {
+            if (data.state != 'ok') {
+                $('#widget-alert').showAlert({ message: data.result, level: 'danger' });
+                return;
+            }
+            var choices = data.result.calendars.filter(c => !cmdCat.some(i => i.id == c.id));
+            if (choices.length == 0) {
+                var message = !data.result.available ? "Le plugin Agenda n'est pas installé ou pas actif"
+                    : data.result.calendars.length == 0 ? "Aucun agenda actif dans le plugin Agenda" : "Tous les agendas sont déjà dans la liste";
+                $('#widget-alert').showAlert({ message: message, level: 'warning' });
+                return;
+            }
+            var label = c => $('<div>').text(c.room ? c.name + ' (' + c.room + ')' : c.name).html();
+            getSimpleModal({
+                title: "Choisir des agendas",
+                fields: [{ title: "Agendas", type: "checkboxes", choices: choices.map(c => ({ id: c.id, name: ' ' + label(c) })) }]
+            }, function (result) {
+                result.checkboxes.forEach(id => {
+                    var calendar = choices.find(c => c.id == id);
+                    cmdCat.push({ id: calendar.id, name: calendar.name, index: getMaxIndex(cmdCat) + 1, subtype: 'string' });
+                });
+                refreshCmdListOption(optionsJson);
+            });
+        }
+    });
+}
+
 function addCmdOption(optionsJson) {
     saveCmdList();
     var options = JSON.parse(optionsJson);
+    if (options.source == 'calendar') {
+        addCalendarOption(optionsJson);
+        return;
+    }
     var cmd = {};
     if (options.type) {
         cmd = { type: options.type }
@@ -1049,7 +1099,8 @@ function addCmdOption(optionsJson) {
     jeedom.cmd.getSelectModal({ cmd: cmd }, function (result) {
         var name = result.human.replace(/#/g, '');
         name = name.split('[');
-        name = name[name.length - 1].replace(/]/g, '');
+        // list of infos (people...): the equipment says more than its command ("Présence")
+        name = name[name.length - (options.type == 'info' && name.length > 2 ? 2 : 1)].replace(/]/g, '');
         var maxIndex = getMaxIndex(cmdCat);
         cmdCat.push({ id: result.cmd.id, name: name, index: maxIndex + 1, subtype: result.cmd.subType });
         refreshCmdListOption(optionsJson);
@@ -1397,7 +1448,7 @@ function getHtmlItem(type, option) {
         html = `
             <div class="input-group input-group-sm" style="width: 100%">
                 <span class="input-group-addon roundedLeft" style="width: 100px">Page</span>
-                <input style="width:100%;" class='input-sm form-control roundedRight title actionListAttr' type="string" data-l1key="options" data-l2key="path" value="" placeholder="chemin de la page à afficher" />
+                <input style="width:100%;" class='input-sm form-control roundedRight title actionListAttr' type="string" data-l1key="options" data-l2key="path" value="" placeholder="Id du menu (ex : 114), ou widgetId=12, rooms, scenarios, notifications, timeline, messages" title="L'id d'un menu est affiché en survolant ce menu dans l'assistant de configuration" />
             </div>`;
 
     } else if (type == 'security') {
@@ -1584,6 +1635,10 @@ $(".widgetMenu .saveWidget").click(function () {
                     if (option.options.hasImage | option.options.hasIcon) {
                         item.image = htmlToIcon($('.jcCmdListOptions[data-id="icon-' + item.id + '"][data-index="' + item.index + '"]').children().first());
                         if (item.image == {}) { delete item.image; }
+                    }
+                    if (option.options.hasColor) item['color'] = getCmdListColor(item);
+                    if (option.options.type == 'info') {
+                        item['name'] = $('.jcCmdListOptions[data-id="custom-name-' + item.id + '"][data-index="' + item.index + '"]').val() || "";
                     }
                     if (option.options.type == 'action') {
                         item['confirm'] = $('.jcCmdListOptions[data-id="confirm-' + item.id + '"][data-index="' + item.index + '"]').is(':checked') || undefined;

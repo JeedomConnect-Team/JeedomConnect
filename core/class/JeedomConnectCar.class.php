@@ -207,6 +207,8 @@ class JeedomConnectCar {
     /** every info cmd of the widget (statusInfo, setpointInfo, playInfo...) + those of its name */
     private static function getCarInfoCmdIds($widget) {
         $ids = array();
+        // only what their tile says, not the forecast, the energies of the day, the days left, the volume of a TV...
+        if (in_array($widget['type'] ?? '', array_merge(array('weather', 'energy', 'tempo', 'calendar'), JeedomConnectUtils::$_deviceTypes))) return JeedomConnectUtils::getInfosCmdIds($widget);
         foreach ($widget as $key => $value) {
             if (substr($key, -4) === 'Info' && is_array($value) && !empty($value['id'])) $ids[] = strval($value['id']);
         }
@@ -378,10 +380,9 @@ class JeedomConnectCar {
      */
     public static function sendNotif($eqLogic, $binPath, $data) {
         $tokens = self::getCarTokens($eqLogic);
-        $payload = json_encode($data["payload"], JSON_HEX_APOS);
         $stale = array();
         foreach ($tokens as $item) {
-            $cmd = $binPath . " -token='" . $item['token'] . "' -os='android' -type='" . $data["type"] . "' -payload='" . $payload . "' 2>&1";
+            $cmd = JeedomConnect::getSendNotifCmd($binPath, $item['token'], 'android', $data["type"], $data["payload"]);
             $output = shell_exec($cmd);
             $outputJson = preg_replace('/.*response:( )/', '', strval($output));
             $result = is_json($outputJson) ? json_decode($outputJson, true) : null;
@@ -449,13 +450,13 @@ class JeedomConnectCar {
 
     private static $_typeGroups = array(
         'lights' => array('Lumières', array('single-light-switch', 'single-light-dim', 'single-light-color', 'group-light')),
-        'switches' => array('Switch', array('plug', 'generic-switch', 'group-plug', 'component:switch')),
+        'switches' => array('Switch', array('plug', 'generic-switch', 'group-plug', 'valve', 'tv-remote', 'robot', 'component:switch')),
         'covers' => array('Volets', array('shutter', 'group-shutter')),
-        'openings' => array('Ouvertures', array('frontgate', 'door', 'window', 'group-door', 'group-window')),
-        'security' => array('Sécurité', array('alarm', 'pir', 'group-alarm', 'group-pir')),
-        'climate' => array('Climat', array('thermostat', 'air-con', 'temperature', 'humidity')),
+        'openings' => array('Ouvertures', array('frontgate', 'garage', 'door', 'window', 'group-door', 'group-window')),
+        'security' => array('Sécurité', array('lock', 'alarm', 'siren', 'pir', 'group-alarm', 'group-pir', 'presence')),
+        'climate' => array('Climat', array('thermostat', 'air-con', 'weather', 'temperature', 'humidity', 'air-quality', 'fan', 'water-heater', 'humidifier')),
         'scenarios' => array('Actions', array('scenario', 'generic-action-other', 'component:button')),
-        'sensors' => array('Capteurs', array('generic-info-binary', 'generic-info-numeric', 'generic-info-string', 'power', 'brightness',
+        'sensors' => array('Capteurs', array('generic-info-binary', 'generic-info-numeric', 'generic-info-string', 'power', 'energy', 'tempo', 'calendar', 'brightness', 'timer', 'counter',
             'component:text', 'component:gauge')),
     );
 
@@ -686,10 +687,13 @@ class JeedomConnectCar {
         switch ($type) {
             case 'shutter':
                 $actions = self::getMenuActions($widget, array('up' => 'upAction', 'stop' => 'stopAction', 'down' => 'downAction'));
+                // position shown inverted, like in the app: the command gets its own value back
+                $isInverted = ($widget['statusInfo']['subType'] ?? '') == 'numeric' && !empty($widget['statusInfo']['invert']);
                 if (self::hasCmd($widget['positionAction'] ?? null)) {
                     $bounds = self::getBounds($widget['positionAction'], $widget['statusInfo'] ?? array());
                     foreach (array(0, 50, 100) as $pct) {
                         $target = self::round($bounds['min'] + ($bounds['max'] - $bounds['min']) * $pct / 100);
+                        if ($isInverted) $target = self::round($bounds['min'] + $bounds['max'] - $target);
                         $actions[] = array_merge(array('key' => 'position', 'label' => $pct . ' %'), self::withSlider($widget['positionAction'], $target));
                     }
                 }
@@ -701,8 +705,33 @@ class JeedomConnectCar {
                 $position = $val('statusInfo');
                 if (($widget['statusInfo']['subType'] ?? '') == 'numeric' && is_numeric($position)) {
                     $bounds = self::getBounds($widget['positionAction'] ?? array(), $widget['statusInfo']);
+                    if ($isInverted) $position = $bounds['min'] + $bounds['max'] - $position;
                     $device['statusText'] = self::percent($position, $bounds) . ' %';
                     $device['status'] = $position > $bounds['min'] ? 'on' : 'off';
+                }
+                break;
+
+            case 'lock':
+            case 'garage':
+                // state unknown: nothing sent by a mere tap, one button per command
+                $on = $control['onAction'] ?? null;
+                $off = $control['offAction'] ?? null;
+                if (self::hasCmd($on) && self::hasCmd($off) && ($cmdData === null || $device['status'] !== null)) {
+                    $device['mode'] = 'toggle';
+                    $actions = array($on, $off);
+                } else if ($type == 'garage' && (self::hasCmd($on) || self::hasCmd($off))) {
+                    if (self::hasCmd($on)) $actions[] = array_merge(array('key' => 'open'), $on);
+                    if (self::hasCmd($off)) $actions[] = array_merge(array('key' => 'close'), $off);
+                    $device['mode'] = 'menu';
+                    $device['actions'] = $actions;
+                }
+                break;
+
+            case 'siren':
+                // one tap stops it; nothing to do while it is quiet
+                if ($device['status'] != 'off' && self::hasCmd($control['action'] ?? null)) {
+                    $device['mode'] = 'exec';
+                    $actions = array($control['action']);
                 }
                 break;
 
@@ -1337,6 +1366,7 @@ class JeedomConnectCar {
             usort($statusImages, function ($a, $b) {
                 return intval($a['index'] ?? 0) - intval($b['index'] ?? 0);
             });
+            $cmdData = self::getShownValues($widget, $cmdData);
             foreach ($statusImages as $item) {
                 if (!is_array($item) || empty($item['condition'])) continue;
                 if (self::evaluateIconCondition($item['condition'], $widget, $cmdData) === true) {
@@ -1347,6 +1377,33 @@ class JeedomConnectCar {
         }
         if ($image == null) $image = $widgetImage;
         return self::normalizeIcon($image);
+    }
+
+    /**
+     * Values as the app shows them, for the image conditions: an info whose "Inverser" option is checked is
+     * inverted (same rule as useWidget in the app: 1 - value, or max - value for a numeric one).
+     * A copy: getTranslatedStatus and getDeviceState invert the raw values themselves.
+     */
+    private static function getShownValues($widget, $cmdData) {
+        $infos = array();
+        foreach ($widget as $key => $value) {
+            if (substr($key, -4) === 'Info') $infos[] = $value;
+        }
+        // last: they win when the same command is in both, like in the app
+        if (is_array($widget['moreInfos'] ?? null)) $infos = array_merge($infos, array_values($widget['moreInfos']));
+
+        $shown = $cmdData;
+        foreach ($infos as $info) {
+            $id = is_array($info) ? strval($info['id'] ?? '') : '';
+            if ($id === '' || !array_key_exists($id, $cmdData)) continue;
+            $value = $cmdData[$id];
+            if (!empty($info['invert']) && is_numeric($value)) {
+                if (($info['subType'] ?? '') == 'binary') $value = 1 - $value;
+                if (($info['subType'] ?? '') == 'numeric') $value = (floatval($info['maxValue'] ?? 0) ?: 100) - $value;
+            }
+            $shown[$id] = $value;
+        }
+        return $shown;
     }
 
     /**

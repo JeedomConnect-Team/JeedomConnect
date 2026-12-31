@@ -1,6 +1,9 @@
 var configData;
 var widgetsList;
 var summaryConfig;
+// config as last loaded / saved, to warn before leaving the session with unsaved changes
+var jcAssistantSavedConfig = null;
+var jcUnreadableConfigMessage = "Configuration de l'équipement illisible : fermez cette fenêtre et importez une sauvegarde, ou cliquez sur Réinitialiser (la mise en page sera perdue).";
 
 
 $.post({
@@ -14,7 +17,9 @@ $.post({
 		//console.log("config : ", config);
 		configData = json_decode(config).result;
 		//console.log("configData : ", configData);
-		validateDataIndex();
+		// nothing to edit without the widget list: the file could not be read
+		if (!configData?.payload?.widgets) configData = null;
+		else validateDataIndex();
 		$.ajax({
 			dataType: 'json',
 			url: "plugins/JeedomConnect/core/config/widgetsConfig.json",
@@ -25,7 +30,12 @@ $.post({
 				});
 				widgetsList = data;
 				summaryConfig = data.summaries;
+				if (!configData) {
+					$('#jc-assistant').showAlert({ message: jcUnreadableConfigMessage, level: 'danger' });
+					return;
+				}
 				initData();
+				jcAssistantSavedConfig = JSON.stringify(configData);
 			}
 		});
 	}
@@ -160,7 +170,7 @@ function remoteWidgetItem(entry, inGroup) {
 	var remote = entry.remote || {};
 	var type = widgetsList.widgets.find(w => w.type == remote.widgetType);
 	var icon = type
-		? `<img src="plugins/JeedomConnect/data/img/${type.img}" class="imgList"/>`
+		? `<img src="${jcTypeImg(type.type)}" class="imgList"/>`
 		: '<i class="mdi mdi-cloud-outline" style="font-size:24px;margin-right:10px;"></i>';
 	var name = escapeRemoteText(remote.name || entry.name);
 	var jeedom = escapeRemoteText(remote.jeedomName || '?');
@@ -199,16 +209,16 @@ function refreshWidgetsContent() {
 			// console.log('val  ==> ', val)
 			if (val.type == 'component') {
 				var itemType = 'component';
-				var imgObj = widgetsList.components.find(w => w.type == val.component).img;
+				var imgObj = jcTypeImg(val.component, true);
 			}
 			else {
 				var itemType = 'widget';
-				var imgObj = widgetsList.widgets.find(w => w.type == val.type).img;
+				var imgObj = jcTypeImg(val.type);
 			}
 			var enable = val.enable ? '' : hideSpan;
 			var currentName = val.nameDisplayed || val.name;
 			items.push(`<li class="widgetItem" data-id="${val.id}" data-parentId="${value.parentId}" data-index="${value.index}"><a title="id=${val.id}\nwidgetId=${value.widgetId}" onclick="editWidgetModal('${val.id}', '${itemType}');">
-			<img src="plugins/JeedomConnect/data/img/${imgObj}" class="imgList"/>${currentName}${enable}<br/>
+			<img src="${imgObj}" class="imgList"/>${currentName}${enable}<br/>
 			<span style="font-size:12px;margin-left:40px;">${getRoomName(val.room) || 'Pas de pièce'}</span></a>
 			<i class="mdi mdi-arrow-up-down-bold" title="Déplacer" style="color:rgb(80, 120, 170);font-size:24px;margin-right:10px;margin-left:10px;cursor:grab!important;" aria-hidden="true"></i>
 
@@ -252,15 +262,15 @@ function refreshWidgetsContent() {
 					var enableSub = w.enable ? '' : hideSpan;
 					if (w.type == 'component') {
 						var itemType = 'component';
-						var imgObj = widgetsList.components.find(i => i.type == w.component).img;
+						var imgObj = jcTypeImg(w.component, true);
 					}
 					else {
 						var itemType = 'widget';
-						var imgObj = widgetsList.widgets.find(i => i.type == w.type).img;
+						var imgObj = jcTypeImg(w.type);
 					}
 					var currentName = w.nameDisplayed || w.name;
 					items.push(`<li  class='widgetItem' data-id="${w.id}" data-parentId="${wid.parentId}" data-index="${wid.index}"><a title="id=${w.id}\nwidgetId=${wid.widgetId}" onclick="editWidgetModal('${w.id}', '${itemType}');">
-					<img src="plugins/JeedomConnect/data/img/${imgObj}" class="imgList"/>${currentName}${enableSub}</a>
+					<img src="${imgObj}" class="imgList"/>${currentName}${enableSub}</a>
 					<i class="mdi mdi-arrow-up-down-bold" title="Déplacer" style="color:rgb(80, 120, 170);font-size:24px;margin-right:10px;margin-left:10px;cursor:grab!important;" aria-hidden="true"></i>
 
 					<!-- <i class="mdi mdi-arrow-up-circle" title="Monter" style="color:rgb(80, 120, 170);font-size:24px;margin-right:10px;margin-left:10px;" aria-hidden="true" onclick="upWidget('${w.id}','${wid.parentId}','${wid.index}');"></i>
@@ -282,12 +292,18 @@ function incrementIdCounter() {
 }
 
 function save() {
+	if (!configData) {
+		$('#jc-assistant').showAlert({ message: jcUnreadableConfigMessage, level: 'danger' });
+		return;
+	}
 	configData['payload'].configVersion += 1;
 	//console.log(configData);
+	var sent = JSON.stringify(configData);
 	$.post({
 		url: "plugins/JeedomConnect/core/ajax/jeedomConnect.ajax.php",
-		data: { 'action': 'saveConfig', 'config': JSON.stringify(configData), 'apiKey': apiKey },
+		data: { 'action': 'saveConfig', 'config': sent, 'apiKey': apiKey },
 		success: function () {
+			jcAssistantSavedConfig = sent;
 			$('#jc-assistant').showAlert({ message: 'Configuration sauvegardée', level: 'success' });
 		},
 		error: function (error) {
@@ -317,6 +333,33 @@ function resetConfig() {
 			}
 		};
 		initData();
+	});
+}
+
+// session picker of the modal: reloads the editor on the chosen session (confirmation if unsaved changes)
+function jcAssistantSwitchSession(target) {
+	var current = jcAssistantSessionId || '';
+	if (target === current) return;
+	// the picker shows the session edited until the switch is confirmed
+	$('#jcAssistantSession').val(current);
+	var open = function () {
+		// equipment page: its own session selector follows (copy / import / export act on it)
+		if ($('#jcSession-select').length && $('#jcSession-select option[value="' + target + '"]').length) {
+			$('#jcSession-select').val(target);
+			if (typeof jcRefreshSessionButtons === 'function') jcRefreshSessionButtons();
+		}
+		openAssistantWidgetModal(jcAssistantEqId, undefined, target);
+	};
+	var dirty = configData && jcAssistantSavedConfig !== null && JSON.stringify(configData) !== jcAssistantSavedConfig;
+	if (!dirty) {
+		open();
+		return;
+	}
+	getSimpleModal({
+		title: "Changer de session",
+		fields: [{ type: "string", value: "Les modifications non sauvegardées de cette session seront perdues. Voulez-vous continuer ?" }]
+	}, function () {
+		open();
 	});
 }
 
@@ -1540,36 +1583,26 @@ function removeCondImg(index) {
 // WEATHER FUNCTIONS
 
 function refreshWeatherData() {
-	if (configData.payload.weather) {
-		$("#weather-input").val(configData.payload.weather.human);
+	var weather = configData.payload.weather || {};
+	var select = $("#weather-select").empty().append($('<option>').val('').text('Aucune'));
+	// equipment of the weather plugin, chosen before the weather was a widget: kept until another choice
+	if (!weather.widgetId && weather.human) {
+		select.append($('<option>').val('legacy').text('Équipement ' + weather.human));
 	}
+	allWidgetsDetail.filter(w => w.type == 'weather').forEach(w => {
+		var room = getRoomName(w.room);
+		select.append($('<option>').val(w.id).text((w.nameDisplayed || w.name) + (room ? ' (' + room + ')' : '') + ' [' + w.id + ']'));
+	});
+	select.val(String(weather.widgetId || (weather.human ? 'legacy' : '')));
+	// widget removed since
+	if (select.val() === null) select.val('');
+	$("#weather-none").toggle(!allWidgetsDetail.some(w => w.type == 'weather'));
 }
 
-function removeWeatherEq() {
-	delete configData.payload.weather;
-	$("#weather-input").val('');
-}
-
-function getWeatherEq() {
-	jeedom.eqLogic.getSelectModal({ eqLogic: { eqType_name: 'weather' } }, function (result) {
-		$("#weather-input").val(result.human);
-		jeedom.eqLogic.getCmd({
-			id: result.id, success: function (cmdList) {
-				configData.payload.weather = {
-					eqType_name: 'weather',
-					eqLogicId: result.id,
-					human: result.human,
-					sunrise: cmdList.find(c => c.logicalId == 'sunrise')?.id,
-					sunset: cmdList.find(c => c.logicalId == 'sunset')?.id,
-					temperature: cmdList.find(c => c.logicalId == 'temperature')?.id,
-					temperature_min: cmdList.find(c => c.logicalId == 'temperature_min')?.id,
-					temperature_max: cmdList.find(c => c.logicalId == 'temperature_max')?.id,
-					condition_id: cmdList.find(c => c.logicalId == 'condition_id')?.id,
-					condition: cmdList.find(c => c.logicalId == 'condition')?.id,
-				}
-			}
-		});
-	})
+function setClockWeather(widgetId) {
+	if (widgetId === 'legacy') return;
+	configData.payload.weather = widgetId ? { widgetId: parseInt(widgetId) } : {};
+	refreshWeatherData();
 }
 
 

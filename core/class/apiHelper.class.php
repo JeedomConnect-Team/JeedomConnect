@@ -23,6 +23,22 @@ class apiHelper {
   public static $_skipLog = array('GET_EVENTS', 'GET_LOG', 'SET_FACE_DETECTED', 'GET_CAR_EVENTS');
 
   /**
+   * Only for the administrators (JeedomConnect::isAppAdmin): what changes Jeedom, the plugin or the widgets of
+   * everybody. The app doesn't offer them to the others. The menus and the content of the equipment itself are
+   * open to its user, on purpose.
+   */
+  private static $_adminMethods = array(
+    // Jeedom and its plugins
+    'DO_PLUGIN_UPDATE', 'DAEMON_PLUGIN_RESTART', 'DAEMON_PLUGIN_STOP', 'REMOVE_JEEDOM_MESSAGE', 'RESET_BATERY', 'SC_SET_ACTIVE',
+    // widgets shared by all the equipments
+    'SET_WIDGET', 'ADD_GLOBAL_WIDGETS', 'REMOVE_GLOBAL_WIDGET', 'FRIGATE_TEST_CONNECTION',
+    // sessions, configuration of another equipment
+    'ADD_SESSION', 'RENAME_SESSION', 'REMOVE_SESSION', 'COPY_CONFIG',
+    // video relay, common to the whole Jeedom
+    'SET_TURN_MODE', 'START_MANAGED_TRIAL', 'SET_CLOUDFLARE_TURN_CONFIG', 'RESTART_GO2RTC'
+  );
+
+  /**
    * Dispatch API call
    * @param string $type 'API' | 'WS'
    * @param string $method one of the API methods
@@ -31,11 +47,31 @@ class apiHelper {
    * @param string $apiKey
    * @return null|array
    */
+  private static function assertConfig($config) {
+    if (!JeedomConnect::isValidConfig($config)) {
+      throw new Exception(__("Configuration de l'équipement illisible : importez une sauvegarde ou réinitialisez-la depuis le plugin", __FILE__));
+    }
+  }
+
+  /**
+   * Layout about to be edited
+   * @param JeedomConnect $eqLogic
+   */
+  private static function readConfig($eqLogic) {
+    $config = $eqLogic->getConfig();
+    self::assertConfig($config);
+    return $config;
+  }
+
   public static function dispatch($type, $method, $eqLogic, $param, $apiKey) {
 
     try {
       if (is_object($eqLogic) && !$eqLogic->getIsEnable()) {
         return array('type' => 'EQUIPMENT_DISABLE');
+      }
+
+      if (in_array($method, self::$_adminMethods, true) && !(is_object($eqLogic) && $eqLogic->isAppAdmin())) {
+        return self::raiseException(__('Action réservée aux administrateurs', __FILE__));
       }
 
       switch ($method) {
@@ -65,11 +101,15 @@ class apiHelper {
           break;
 
         case 'GET_AVAILABLE_EQUIPEMENT':
-          $result = self::getAvailableEquipement($param['userHash']);
+          $result = self::getAvailableEquipement($param['userHash'] ?? null);
           return $result;
           break;
 
         case 'DETACH_EQUIPEMENT':
+          // its own equipment: asked at sign-in, with the key of the equipment taken over
+          if (strval($param['eqId'] ?? '') !== $eqLogic->getLogicalId() && !$eqLogic->isAppAdmin()) {
+            return self::raiseException(__('Action réservée aux administrateurs', __FILE__));
+          }
           $result = self::detachEquipement($param['eqId']);
           return $result;
           break;
@@ -97,7 +137,6 @@ class apiHelper {
           break;
 
         case 'SC_SET_ACTIVE':
-          if (!$eqLogic->getUserProfile(true)) return self::raiseException('Vous devez être admin pour activer ou désactiver un scénario');
           self::setActiveSc($param['id'], $param['active']);
           return null;
           break;
@@ -113,7 +152,9 @@ class apiHelper {
           break;
 
         case 'GET_CONFIG':
-          $config = JeedomConnectUtils::addTypeInPayload(self::getPhoneConfig($eqLogic), 'SET_CONFIG');
+          $phoneConfig = self::getPhoneConfig($eqLogic);
+          self::assertConfig($phoneConfig);
+          $config = JeedomConnectUtils::addTypeInPayload($phoneConfig, 'SET_CONFIG');
           return $config;
           break;
 
@@ -155,19 +196,16 @@ class apiHelper {
           break;
 
         case 'ADD_SESSION':
-          if (!$eqLogic->getUserProfile(true)) return self::raiseException('Vous devez être admin pour gérer les sessions');
           $eqLogic->addSession($param['name'] ?? '', $param['from'] ?? null);
           return JeedomConnectUtils::addTypeInPayload(self::getSessionsPayload($eqLogic), 'SET_SESSIONS');
           break;
 
         case 'RENAME_SESSION':
-          if (!$eqLogic->getUserProfile(true)) return self::raiseException('Vous devez être admin pour gérer les sessions');
           $eqLogic->renameSession($param['session'] ?? null, $param['name'] ?? '');
           return JeedomConnectUtils::addTypeInPayload(self::getSessionsPayload($eqLogic), 'SET_SESSIONS');
           break;
 
         case 'REMOVE_SESSION':
-          if (!$eqLogic->getUserProfile(true)) return self::raiseException('Vous devez être admin pour gérer les sessions');
           $eqLogic->removeSession($param['session'] ?? null);
           return JeedomConnectUtils::addTypeInPayload(self::getSessionsPayload($eqLogic), 'SET_SESSIONS');
           break;
@@ -265,15 +303,15 @@ class apiHelper {
           return self::getHistories($param['ids'], $param['options']);
           break;
         case 'GET_FILES':
-          return self::getFiles($param['folder'], $param['recursive'], true, $param['prefixe'] ?? null);
+          return self::getAllowedFiles($eqLogic, $param['folder'] ?? '', !empty($param['recursive']), $param['prefixe'] ?? null);
           break;
 
         case 'REMOVE_FILE':
-          return self::removeFile($param['file']);
+          return self::removeFiles($eqLogic, array($param['file'] ?? ''));
           break;
 
         case 'REMOVE_FILES':
-          return self::removeFiles($param['files'], $param['path']);
+          return self::removeFiles($eqLogic, $param['files'] ?? array(), $param['path'] ?? null);
           break;
 
         case 'SET_BATTERY':
@@ -499,6 +537,11 @@ class apiHelper {
           return null;
           break;
 
+        case 'SET_CLOCK_WEATHER':
+          self::setClockWeather($eqLogic, $param['widgetId'] ?? null);
+          return null;
+          break;
+
         case 'SET_APP_CONFIG':
           $result = self::setAppConfig($apiKey, $param['name'], $param['config']);
           return $result;
@@ -553,6 +596,12 @@ class apiHelper {
           $eqLogic->setConfiguration('lastSeen', time());
           $eqLogic->save(true);
 
+          // what a phone gets by a push: even while the window is hidden
+          if ($eqLogic->isComputer()) {
+            $waiting = JeedomConnectComputer::take($eqLogic);
+            if (!is_null($waiting)) return $waiting;
+          }
+
           if ($eqLogic->getConfiguration('appState', '') != 'active') {
             return null;
           }
@@ -597,6 +646,11 @@ class apiHelper {
           break;
 
 
+        case 'PUSH_RECEIVED':
+          JeedomConnectComputer::received($eqLogic->getLogicalId(), $param['ids'] ?? null);
+          return null;
+          break;
+
         case 'CONNECT':
           $result = self::checkConnexion($eqLogic, $param);
           return $result;
@@ -608,7 +662,7 @@ class apiHelper {
           break;
 
         case 'GET_LOG':
-          $result = self::getLog($param['type'], $param['id']);
+          $result = self::getLog($eqLogic, $param['type'] ?? '', $param['id'] ?? '');
           return $result;
           break;
 
@@ -644,6 +698,23 @@ class apiHelper {
         case 'GET_TIMELINE_EVENTS':
           $result = JeedomConnectUtils::getTimelineEvents($param['folder'] ?? 'main', $param['user_id'] ?? null);
           return JeedomConnectUtils::addTypeInPayload($result, 'SET_TIMELINE_EVENTS');
+          break;
+
+        case 'GET_CALENDARS':
+          $result = array('available' => JeedomConnectCalendar::isAvailable(), 'calendars' => JeedomConnectCalendar::getCalendars());
+          return JeedomConnectUtils::addTypeInPayload($result, 'SET_CALENDARS');
+          break;
+
+        case 'GET_CALENDAR_EVENTS':
+          $result = JeedomConnectCalendar::getEvents($param['calendars'] ?? array(), $param['start'] ?? '', $param['end'] ?? '', $param['rev'] ?? null);
+          // the app offers changes to the administrators only when the plugin knows them
+          $result['editable'] = true;
+          return JeedomConnectUtils::addTypeInPayload($result, 'SET_CALENDAR_EVENTS');
+          break;
+
+        case 'SAVE_CALENDAR_EVENT':
+        case 'REMOVE_CALENDAR_EVENT':
+          return JeedomConnectUtils::addTypeInPayload(JeedomConnectCalendar::change($eqLogic, $method, $param), 'CALENDAR_EVENT_CHANGED');
           break;
 
         case 'GET_JEEDOM_MESSAGES':
@@ -687,6 +758,7 @@ class apiHelper {
           break;
 
         case 'COPY_CONFIG':
+          if (!is_object(JeedomConnect::byConfigKey($param['from'] ?? ''))) return self::raiseException(__('Configuration à copier introuvable', __FILE__));
           JeedomConnectUtils::copyConfig($param['from'], $param['to'], $param['withCustom']);
           return null;
           break;
@@ -736,6 +808,11 @@ class apiHelper {
           break;
 
         case 'ADD_AUTOMATION':
+          $trigger = $param['automation']['triggers'][0] ?? array();
+          if (($trigger['type'] ?? '') == 'event' && count(JeedomConnectUtils::getCmdIdFromText($trigger['options']['event'] ?? '')) == 0) {
+            // nothing would ever start it: refused, instead of announced as saved
+            return self::raiseException(__('Programmation non enregistrée : sa condition doit contenir au moins une commande', __FILE__));
+          }
           $result = JeedomConnectAutomations::addAutomation($eqLogic->getId(), $param['automation'] ?? null);
           return JeedomConnectUtils::addTypeInPayload($result, 'SET_AUTOMATIONS');
           break;
@@ -790,7 +867,8 @@ class apiHelper {
     // multi-Jeedom phase 3: followed like the layout's commands (getInfoCmdList), read at each call
     $watch = $eqLogic->getWatchCmds();
     if (count($watch) > 0) $config['payload']['watchCmds'] = $watch;
-    return $config;
+    // app older than some widget types
+    return JeedomConnectUtils::adaptConfigToApp($config, $eqLogic->getConfiguration('appWidgetTypes', array()));
   }
 
   public static function getAllInformations($eqLogic, $withType = true) {
@@ -1029,8 +1107,11 @@ class apiHelper {
       }
     }
 
-    if ($eqLogic->getConfiguration('platformOs') == '') $eqLogic->createCommands($param['platformOs']);
+    // a computer: also when the equipment was the one of a phone before
+    $isNewComputer = JeedomConnectComputer::isComputer($param['platformOs']) && !is_object($eqLogic->getCmd('info', 'isLocked'));
+    if ($eqLogic->getConfiguration('platformOs') == '' || $isNewComputer) $eqLogic->createCommands($param['platformOs']);
     $eqLogic->setConfiguration('platformOs', $param['platformOs']);
+    $eqLogic->setConfiguration('connectedUserId', $userConnected->getId());
     $eqLogic->setConfiguration('appVersion', $param['appVersion'] ?? '#NA#');
     $eqLogic->setConfiguration('appTypeVersion', $param['appTypeVersion'] ?? '');
     $eqLogic->setConfiguration('buildVersion', $param['buildVersion'] ?? '');
@@ -1038,7 +1119,15 @@ class apiHelper {
     $eqLogic->setConfiguration('scAll', 0);
     $eqLogic->setConfiguration('appState', 'active');
     $eqLogic->setConfiguration('osVersion', $param['osVersion'] ?? '');
+    // widget types known by this version of the app (see JeedomConnectUtils::adaptConfigToApp)
+    $widgetTypes = array_values(array_intersect(JeedomConnectUtils::$_newWidgetTypes, is_array($param['widgetTypes'] ?? null) ? $param['widgetTypes'] : array()));
+    $previousTypes = $eqLogic->getConfiguration('appWidgetTypes', array());
+    if (!is_array($previousTypes)) $previousTypes = array();
+    $eqLogic->setConfiguration('appWidgetTypes', $widgetTypes);
     $eqLogic->save(true);
+
+    $changedTypes = array_merge(array_diff($widgetTypes, $previousTypes), array_diff($previousTypes, $widgetTypes));
+    if (count($changedTypes) > 0) $eqLogic->renewConfigsWithTypes($changedTypes);
 
     return self::getWelcomeMsg($eqLogic, $userConnected, $versionJson['version'], $withType);
   }
@@ -1147,18 +1236,21 @@ class apiHelper {
     }
 
     $payload = array();
-    $userConnected = user::byHash($userHash);
-    $userConnectedProfil = is_object($userConnected) ? $userConnected->getProfils() : null;
+    // the answer holds the api keys: only for a known and enabled user, who may connect from there
+    $userConnected = (is_string($userHash) && trim($userHash) !== '') ? user::byHash($userHash) : null;
+    if (
+      !is_object($userConnected) || $userConnected->getEnable() != 1
+      || (network::getUserLocation() != 'internal' && $userConnected->getOptions('localOnly', 0) == 1)
+    ) {
+      JCLog::warning('Equipments not listed: unknown, disabled or local only user');
+      return (!$withType) ? $payload : JeedomConnectUtils::addTypeInPayload($payload, $returnType);
+    }
+    $isAdmin = strtolower($userConnected->getProfils()) === 'admin';
     foreach ($eqLogics as $eqLogic) {
       $userOnEquipment = user::byId($eqLogic->getConfiguration('userId'));
-      if (is_object($userOnEquipment)) {
-        $userOnEquipmentHash = $userOnEquipment->getHash();
-      } else {
-        JCLog::warning('No user found on ' . $eqLogic->getName());
-        $userOnEquipmentHash = null;
-      }
+      if (!is_object($userOnEquipment)) JCLog::warning('No user found on ' . $eqLogic->getName());
 
-      if (strtolower($userConnectedProfil) == 'admin' || $userOnEquipmentHash == $userHash) {
+      if ($isAdmin || (is_object($userOnEquipment) && intval($userOnEquipment->getId()) === intval($userConnected->getId()))) {
         array_push($payload, array(
           'logicalId' => $eqLogic->getLogicalId(),
           'name' => $eqLogic->getName(),
@@ -1186,6 +1278,7 @@ class apiHelper {
 
   // CMD FUNCTIONS
   private static function getInfoCmdList($config) {
+    self::assertConfig($config);
     $return = array();
     $conditionsArr = array();
     foreach (array_merge($config['payload']['widgets'], $config['payload']['customData']['widgets']) as $key => $widget) {
@@ -1196,9 +1289,10 @@ class apiHelper {
               array_push($return, $value['id']);
             }
           }
-          if ($item == 'moreInfos') {
+          // moreInfos: extra infos; persons, calendars: lists of info commands (presence, calendar widgets)
+          if (in_array($item, array('moreInfos', 'persons', 'calendars'))) {
             foreach ($value as $i => $info) {
-              array_push($return, $info['id']);
+              if (isset($info['id'])) array_push($return, $info['id']);
             }
           }
         }
@@ -1263,16 +1357,9 @@ class apiHelper {
     }
     //**-------- END CHECK CONDITIONS -------*/
 
-    if (array_key_exists('weather', $config['payload']) && count($config['payload']['weather']) > 0) {
-      $return = array_merge($return, array(
-        $config['payload']['weather']['condition'],
-        $config['payload']['weather']['condition_id'],
-        $config['payload']['weather']['sunrise'],
-        $config['payload']['weather']['sunset'],
-        $config['payload']['weather']['temperature'],
-        $config['payload']['weather']['temperature_min'],
-        $config['payload']['weather']['temperature_max']
-      ));
+    // weather of the header clock (JeedomConnect::getClockWeather)
+    foreach (array_keys(JeedomConnect::$_clockWeatherKeys) as $key) {
+      if (!empty($config['payload']['weather'][$key])) array_push($return, $config['payload']['weather'][$key]);
     }
 
     foreach ($config['payload']['customData']['widgets'] as $widgetId => $widget) {
@@ -1900,7 +1987,7 @@ class apiHelper {
    * @param JeedomConnect $eqLogic
    */
   private static function addWidgets($eqLogic, $widgets, $parentId, $index) {
-    $curConfig = $eqLogic->getConfig();
+    $curConfig = self::readConfig($eqLogic);
 
     foreach ($curConfig['payload']['widgets'] as $i => $widget) {
       if ($widget['parentId'] == $parentId && $widget['index'] > $index) {
@@ -1953,7 +2040,7 @@ class apiHelper {
    * @param JeedomConnect $eqLogic
    */
   private static function removeWidget($eqLogic, $widgetId) {
-    $curConfig = $eqLogic->getConfig();
+    $curConfig = self::readConfig($eqLogic);
     $toRemove = array_search($widgetId, array_column($curConfig['payload']['widgets'], 'widgetId'));
     if ($toRemove !== false) {
       $parentId = $curConfig['payload']['widgets'][$toRemove]['parentId'];
@@ -1982,7 +2069,7 @@ class apiHelper {
    * @param JeedomConnect $eqLogic
    */
   private static function moveWidget($eqLogic, $widgetId, $destinationId, $destinationIndex) {
-    $curConfig = $eqLogic->getConfig();
+    $curConfig = self::readConfig($eqLogic);
     $widgetIndex = array_search($widgetId, array_column($curConfig['payload']['widgets'], 'widgetId'));
     if ($widgetIndex === false) {
       return;
@@ -2077,7 +2164,7 @@ class apiHelper {
    * @param JeedomConnect $eqLogic
    */
   private static function setGroup($eqLogic, $group) {
-    $curConfig = $eqLogic->getConfig();
+    $curConfig = self::readConfig($eqLogic);
     $toEdit = array_search($group['id'], array_column($curConfig['payload']['groups'], 'id'));
     if ($toEdit !== false) {
       $curConfig['payload']['groups'][$toEdit] = $group;
@@ -2090,7 +2177,7 @@ class apiHelper {
    * @param JeedomConnect $eqLogic
    */
   private static function removeGroup($eqLogic, $id) {
-    $curConfig = $eqLogic->getConfig();
+    $curConfig = self::readConfig($eqLogic);
     $toRemove = array_search($id, array_column($curConfig['payload']['groups'], 'id'));
     if ($toRemove !== false) {
       $parentId = $curConfig['payload']['groups'][$toRemove]['parentId'];
@@ -2122,18 +2209,19 @@ class apiHelper {
    * @param JeedomConnect $eqLogic
    */
   private static function addGroup($eqLogic, $curGroup) {
-    $curConfig = $eqLogic->getConfig();
+    $curConfig = self::readConfig($eqLogic);
     $parentId = $curGroup['parentId'];
     $index = $curGroup['index'];
     $maxId = 999000;
 
+    // the group takes the place `index`: the element that holds it moves too
     foreach ($curConfig['payload']['widgets'] as $i => $widget) {
-      if ($widget['parentId'] == $parentId && $widget['index'] > $index) {
+      if ($widget['parentId'] == $parentId && $widget['index'] >= $index) {
         $curConfig['payload']['widgets'][$i]['index'] += 1;
       }
     }
     foreach ($curConfig['payload']['groups'] as $i => $group) {
-      if ($group['parentId'] == $parentId && $group['index'] > $index) {
+      if ($group['parentId'] == $parentId && $group['index'] >= $index) {
         $curConfig['payload']['groups'][$i]['index'] += 1;
       }
       if ($group['id'] >= $maxId) {
@@ -2151,7 +2239,7 @@ class apiHelper {
    * @param JeedomConnect $eqLogic
    */
   private static function moveGroup($eqLogic, $groupId, $destinationId, $destinationIndex) {
-    $curConfig = $eqLogic->getConfig();
+    $curConfig = self::readConfig($eqLogic);
     $groupIndex = array_search($groupId, array_column($curConfig['payload']['groups'], 'id'));
     if ($groupIndex === false) {
       return;
@@ -2244,7 +2332,7 @@ class apiHelper {
    * @param JeedomConnect $eqLogic
    */
   private static function setBottomTabList($eqLogic, $tabs, $migrate = false, $idCounter) {
-    $curConfig = $eqLogic->getConfig();
+    $curConfig = self::readConfig($eqLogic);
     $curConfig['idCounter'] = $idCounter;
 
     //remove children
@@ -2315,7 +2403,7 @@ class apiHelper {
    * @param JeedomConnect $eqLogic
    */
   private static function removeBottomTab($eqLogic, $id) {
-    $curConfig = $eqLogic->getConfig();
+    $curConfig = self::readConfig($eqLogic);
     $toRemove = array_search($id, array_column($curConfig['payload']['tabs'], 'id'));
     if ($toRemove !== false) {
       $index = $curConfig['payload']['tabs'][$toRemove]['index'];
@@ -2367,7 +2455,7 @@ class apiHelper {
     if (count($tabs) == 0) {
       return;
     }
-    $curConfig = $eqLogic->getConfig();
+    $curConfig = self::readConfig($eqLogic);
     $curConfig['idCounter'] = $idCounter;
 
     //remove children
@@ -2428,7 +2516,7 @@ class apiHelper {
    * @param JeedomConnect $eqLogic
    */
   private static function removeTopTab($eqLogic, $id) {
-    $curConfig = $eqLogic->getConfig();
+    $curConfig = self::readConfig($eqLogic);
     $toRemove = array_search($id, array_column($curConfig['payload']['sections'], 'id'));
     if ($toRemove !== false) {
       $parentId = $curConfig['payload']['sections'][$toRemove]['parentId'];
@@ -2469,7 +2557,7 @@ class apiHelper {
    * @param JeedomConnect $eqLogic
    */
   private static function moveTopTab($eqLogic, $sectionId, $destinationId) {
-    $curConfig = $eqLogic->getConfig();
+    $curConfig = self::readConfig($eqLogic);
     $sectionIndex = array_search($sectionId, array_column($curConfig['payload']['sections'], 'id'));
     if ($sectionIndex === false) {
       return;
@@ -2522,8 +2610,9 @@ class apiHelper {
     if (count($rootData) == 0) {
       return;
     }
-    $curConfig = $eqLogic->getConfig();
+    $curConfig = self::readConfig($eqLogic);
     $curConfig['idCounter'] = $idCounter;
+    $removedGroups = array();
 
     foreach ($rootData as $element) {
       $type = 'groups';
@@ -2554,6 +2643,9 @@ class apiHelper {
       if ($element['index'] < 0) {
         if ($oldWidgetIndex !== false) {
           unset($curConfig['payload'][$type][$oldWidgetIndex]);
+          if ($type == 'groups') {
+            $removedGroups[] = $element['id'];
+          }
         }
       } else {
         if ($oldWidgetIndex !== false) { //update element
@@ -2565,6 +2657,14 @@ class apiHelper {
       $curConfig['payload'][$type] = array_values($curConfig['payload'][$type]);
     }
 
+    // the widgets still in a removed group go with it, like removeGroup (those moved elsewhere have
+    // their new parent by now)
+    if (count($removedGroups) > 0) {
+      $curConfig['payload']['widgets'] = array_values(array_filter($curConfig['payload']['widgets'], function ($widget) use ($removedGroups) {
+        return !isset($widget['parentId']) || !in_array($widget['parentId'], $removedGroups);
+      }));
+    }
+
     $eqLogic->saveConfig($curConfig);
     $eqLogic->cleanCustomData();
     $eqLogic->generateNewConfigVersion();
@@ -2574,7 +2674,7 @@ class apiHelper {
    * @param JeedomConnect $eqLogic
    */
   private static function setRooms($eqLogic, $rooms) {
-    $curConfig = $eqLogic->getConfig();
+    $curConfig = self::readConfig($eqLogic);
     $curConfig['payload']['rooms'] = $rooms;
 
     $eqLogic->saveConfig($curConfig);
@@ -2585,7 +2685,7 @@ class apiHelper {
    * @param JeedomConnect $eqLogic
    */
   private static function setSummaries($eqLogic, $summaries) {
-    $curConfig = $eqLogic->getConfig();
+    $curConfig = self::readConfig($eqLogic);
     $curConfig['payload']['summaries'] = $summaries;
 
     $eqLogic->saveConfig($curConfig);
@@ -2596,8 +2696,28 @@ class apiHelper {
    * @param JeedomConnect $eqLogic
    */
   private static function setBackgrounds($eqLogic, $backgrounds) {
-    $curConfig = $eqLogic->getConfig();
+    $curConfig = self::readConfig($eqLogic);
     $curConfig['payload']['background'] = $backgrounds;
+
+    $eqLogic->saveConfig($curConfig);
+    $eqLogic->generateNewConfigVersion();
+  }
+
+  /**
+   * Weather widget shown by the clock of the app's header bar
+   *
+   * @param JeedomConnect $eqLogic
+   * @param int|null $widgetId null = no weather
+   */
+  private static function setClockWeather($eqLogic, $widgetId) {
+    $weather = new stdClass();
+    if (!empty($widgetId)) {
+      $widget = JeedomConnectWidget::getWidgets($widgetId)[0]['widgetJC'] ?? null;
+      if (($widget['type'] ?? '') != 'weather') throw new Exception(__('Ce widget n\'est pas un widget Météo', __FILE__));
+      $weather = array('widgetId' => intval($widgetId));
+    }
+    $curConfig = self::readConfig($eqLogic);
+    $curConfig['payload']['weather'] = $weather;
 
     $eqLogic->saveConfig($curConfig);
     $eqLogic->generateNewConfigVersion();
@@ -2689,7 +2809,7 @@ class apiHelper {
               }
             }
           }
-          if ($item == 'moreInfos') {
+          if (in_array($item, array('moreInfos', 'persons', 'calendars'))) {
             foreach ($value as $i => $info) {
               if (self::hasHistoricFunction($info['id'], $name) || self::hasHistoricFunction($info['id'], $subtitle)) {
                 $cmd = cmd::byId($info['id']);
@@ -2772,6 +2892,8 @@ class apiHelper {
     );
 
     foreach ($events['result'] as $event) {
+      // the core stores an event without its data when a value can't be encoded (invalid characters)
+      if (!is_array($event['option'] ?? null)) continue;
       if ($event['name'] == 'jeeObject::summary::update') {
         $item = $event['option'];
         $item['object_id'] = (string)$item['object_id'];
@@ -3224,6 +3346,7 @@ class apiHelper {
                 $item = array();
                 $item['test'] = $result['test'];
                 $item['advice'] = $result['advice'];
+                $item['state'] = (bool) $result['state'];
 
                 if (!$result['state']) {
                   $asNok += 1;
@@ -3504,21 +3627,80 @@ class apiHelper {
   }
 
 
-  private static function removeFile($file) {
-    $pathInfo = pathinfo($file);
-    unlink($file);
-    return
-      self::getFiles(preg_replace('#/+#', '/', $pathInfo['dirname']), true, false);
+  /** Files of a camera's recording folder the app may list and remove */
+  private static $_mediaExtensions = array(
+    'jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'mp4', 'm4v', 'mkv', 'avi', 'mov', 'webm', 'ts', 'flv', 'mpg', 'mpeg', 'h264', 'h265', '3gp'
+  );
+
+  /**
+   * What the app may do in a folder of the server. The only folders it needs are the images of the user, the
+   * backups of its own equipment and the recording folders of the cameras (option recordFolder of the widgets).
+   *
+   * @param JeedomConnect $eqLogic
+   * @param string $folder absolute path
+   * @return string|null 'all', 'media' (images and videos only), null: refused
+   */
+  private static function getFolderAccess($eqLogic, $folder) {
+    $folder = is_string($folder) && $folder !== '' ? realpath($folder) : false;
+    if ($folder === false || !is_dir($folder)) return null;
+
+    $root = realpath(__DIR__ . '/../../../..');
+    $isIn = function ($parent) use ($folder) {
+      $parent = realpath($parent);
+      return $parent !== false && $parent !== '/' && ($folder === $parent || strpos($folder, $parent . '/') === 0);
+    };
+
+    $userImgPath = trim(config::byKey('userImgPath', 'JeedomConnect'), '/');
+    if ($userImgPath !== '' && $isIn($root . '/' . $userImgPath)) return 'all';
+    if (is_object($eqLogic) && $eqLogic->getLogicalId() != '' && $isIn(JeedomConnect::$_backup_dir . $eqLogic->getLogicalId())) return 'all';
+
+    foreach (JeedomConnectWidget::getAllConfigurations() as $widget) {
+      $recordFolder = $widget['conf']['recordFolder'] ?? '';
+      if (is_string($recordFolder) && trim($recordFolder, '/ ') !== '' && $isIn($root . '/' . ltrim($recordFolder, '/'))) return 'media';
+    }
+    return null;
   }
 
-  private static function removeFiles($files, $path = null) {
-    $folder = $path ?? preg_replace('#/+#', '/', pathinfo($files[0])['dirname']);
+  private static function isMediaFile($file) {
+    return in_array(strtolower(pathinfo($file, PATHINFO_EXTENSION)), self::$_mediaExtensions, true);
+  }
+
+  /** GET_FILES: $folder relative to the Jeedom folder (absolute: folder of a removed file) */
+  private static function getAllowedFiles($eqLogic, $folder, $recursive = false, $prefixe = null, $isRelativePath = true) {
+    $access = is_string($folder) ? self::getFolderAccess($eqLogic, $isRelativePath ? __DIR__ . '/../../../..' . $folder : $folder) : null;
+    if ($access === null) {
+      JCLog::warning('Folder missing or not available to the app: ' . json_encode($folder));
+      return array('type' => 'SET_FILES', 'payload' => array('path' => $folder, 'files' => array()));
+    }
+    $result = self::getFiles($folder, $recursive, $isRelativePath, $prefixe);
+    if ($access === 'media') {
+      $result['payload']['files'] = array_values(array_filter($result['payload']['files'], function ($file) {
+        return self::isMediaFile(strval($file['path']));
+      }));
+    }
+    return $result;
+  }
+
+  /** $files: absolute paths, as given by GET_FILES. Answers the files left in $path, else in the folder of the first one */
+  private static function removeFiles($eqLogic, $files, $path = null) {
+    $files = is_array($files) ? array_values(array_filter($files, 'is_string')) : array();
+    if (count($files) == 0) return self::raiseException(__('Aucun fichier à supprimer', __FILE__));
+
     foreach ($files as $file) {
-      unlink($file);
+      // not basename(): it may drop accents, depending on the locale of the server
+      $name = substr($file, strrpos('/' . $file, '/'));
+      $access = self::getFolderAccess($eqLogic, dirname($file));
+      if ($access === null || $name === '' || $name[0] === '.' || ($access === 'media' && !self::isMediaFile($name))) {
+        JCLog::warning('File not removed, not available to the app: ' . json_encode($file));
+        continue;
+      }
+      $target = realpath(dirname($file)) . '/' . $name;
+      if (is_file($target)) unlink($target);
     }
 
-    return
-      self::getFiles($folder, true, $path != null);
+    return ($path !== null)
+      ? self::getAllowedFiles($eqLogic, $path, true)
+      : self::getAllowedFiles($eqLogic, preg_replace('#/+#', '/', dirname($files[0])), true, null, false);
   }
 
   /**
@@ -3549,15 +3731,23 @@ class apiHelper {
   }
 
   // MANAGE LOG FILE
-  private static function getLog($type, $id, $withType = true) {
+  private static function getLog($eqLogic, $type, $id, $withType = true) {
     $returnType = 'SET_LOG';
 
-    $logRootDir =   __DIR__ . '/../../../../log/';
+    // same rule as getLogAllowed, that the app follows to show its buttons
+    $isAllowed = is_object($eqLogic) && $eqLogic->isAppAdmin();
 
-    $filePath = $logRootDir . (($type == 'scenario') ? 'scenarioLog/scenario' . $id . '.log' : $id);
+    $logRootDir = realpath(__DIR__ . '/../../../../log');
+    $id = is_scalar($id) ? strval($id) : '';
+    $filePath = ($type == 'scenario')
+      ? (ctype_digit($id) ? $logRootDir . '/scenarioLog/scenario' . $id . '.log' : '')
+      : (($id !== '' && $id[0] !== '.' && strpos($id, '/') === false) ? $logRootDir . '/' . $id : '');
 
-    if (!file_exists($filePath)) {
-      JCLog::warning('file ' . $filePath . ' does not exist');
+    if (!$isAllowed) {
+      JCLog::warning('log refused, the user of the equipment is not an administrator');
+      $fileContent = __('Les logs sont réservés aux administrateurs', __FILE__);
+    } elseif ($logRootDir === false || $filePath === '' || !is_file($filePath)) {
+      JCLog::warning('log file ' . json_encode($id) . ' does not exist');
       $fileContent = 'pas de log disponible - fichier introuvable';
     } else {
       $fileContent = file_get_contents($filePath);
@@ -3574,10 +3764,10 @@ class apiHelper {
       self::saveBatteryEquipment($eqLogic, $infos['batteryLevel']);
     }
     if (isset($infos['ipAddress'])) {
-      $eqLogic->checkAndUpdateCmd('ipAddress', $infos['ipAddress']);
+      $eqLogic->updateOnChange('ipAddress', $infos['ipAddress']);
     }
     if (isset($infos['ssid'])) {
-      $eqLogic->checkAndUpdateCmd('ssid', $infos['ssid']);
+      $eqLogic->updateOnChange('ssid', $infos['ssid']);
     }
     if (isset($infos['wifiEnabled'])) {
       $eqLogic->checkAndUpdateCmd('wifiEnabled', $infos['wifiEnabled'] ? 1 : 0);
@@ -3593,11 +3783,10 @@ class apiHelper {
     }
     if (isset($infos['nextAlarm']) && is_numeric($infos['nextAlarm'])) {
       $eqLogic->checkAndUpdateCmd('nextAlarm', floor(intval($infos['nextAlarm'] / 1000)));
-      $eqLogic->checkAndUpdateCmd('nextAlarmPackage', $infos['alarmPackage']);
     } else {
       $eqLogic->checkAndUpdateCmd('nextAlarm', -1);
-      $eqLogic->checkAndUpdateCmd('nextAlarmPackage', $infos['alarmPackage']);
     }
+    $eqLogic->updateOnChange('nextAlarmPackage', $infos['alarmPackage'] ?? '');
 
     if (isset($infos['alarmFiltered']) && $infos['alarmFiltered']) {
       JCLog::debug("La prochaine Alarme est émise par un package que vous n'avez pas filtré [" . ($infos['alarmPackage'] ?? 'N/A') . "], elle n'est donc pas retenue");
@@ -3605,6 +3794,20 @@ class apiHelper {
 
     if (isset($infos['volumes'])) {
       self::setVolume($eqLogic, $infos['volumes']);
+    }
+
+    // computers
+    if (isset($infos['isLocked'])) {
+      $eqLogic->checkAndUpdateCmd('isLocked', $infos['isLocked'] ? 1 : 0);
+    }
+    if (isset($infos['networkType'])) {
+      $eqLogic->checkAndUpdateCmd('networkType', $infos['networkType']);
+    }
+    foreach (array('volume', 'diskFree', 'diskSize') as $key) {
+      if (isset($infos[$key]) && is_numeric($infos[$key])) $eqLogic->checkAndUpdateCmd($key, $infos[$key]);
+    }
+    if ($eqLogic->isComputer() && !empty($infos['event']) && $infos['event'] != 'periodicEvent') {
+      $eqLogic->checkAndUpdateCmd('lastEvent', $infos['event']);
     }
 
     if (isset($infos['smsMessage'])) {
@@ -3757,7 +3960,7 @@ class apiHelper {
     }
 
     JCLog::debug("Final volume set to => " . $volumeFinal);
-    $cmdInfoVolume->event($volumeFinal);
+    $eqLogic->updateOnChange('volume', $volumeFinal);
     return;
   }
 }

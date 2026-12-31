@@ -24,8 +24,15 @@ def read_socket():
     global JEEDOM_SOCKET_MESSAGE
     if not JEEDOM_SOCKET_MESSAGE.empty():
         # logger.debug("Msg received in JEEDOM_SOCKET_MESSAGE")
-        msg_socket_str = JEEDOM_SOCKET_MESSAGE.get().decode("utf-8")
-        msg_socket = json.loads(msg_socket_str)
+        msg_raw = JEEDOM_SOCKET_MESSAGE.get()
+        # an empty or unreadable message is skipped: it used to stop the daemon
+        try:
+            msg_socket_str = msg_raw.decode("utf-8")
+            msg_socket = json.loads(msg_socket_str)
+        except ValueError as e:
+            logger.error(f"Unreadable message from Jeedom skipped ({len(msg_raw)} bytes) : {e}")
+            return
+
         # logger.debug("Msg received => " + msg_socket_str)
         try:
             if msg_socket.get("jeedomApiKey", None) != _apikey:

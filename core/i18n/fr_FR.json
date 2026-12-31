@@ -1,6 +1,6 @@
 {
   "plugins\/JeedomConnect\/desktop\/php\/JeedomConnect.php": {
-    "JeedomConnect": "JeedomConnect",
+    "JeedomConnect": "JeeConnect",
     "Configuration": "Configuration"
   },
   "plugins\/JeedomConnect\/plugin_info\/configuration.php": {

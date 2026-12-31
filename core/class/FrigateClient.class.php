@@ -316,7 +316,7 @@ class FrigateClient {
 	// détections, il devient une alerte (get_manual_event_severity). Le
 	// sub_label sert seulement à l'identifier dans l'interface de Frigate.
 	const MANUAL_RECORD_LABEL = 'manual';
-	const MANUAL_RECORD_SUB_LABEL = 'Jeedom Connect';
+	const MANUAL_RECORD_SUB_LABEL = 'JeeConnect';
 
 	// État tenu par le plugin, jamais relu sur Frigate : config
 	// frigateManualRecords = {<widgetId>: {eventId, startTime}}, et un

@@ -354,6 +354,14 @@ function refreshCmdListOption(optionsJson) {
 
     curOption += getCmdOptions(item);
 
+    if (options.hasColor) {
+      curOption += `<div class="input-group input-group-sm" style="width: 100%">
+                            <span class="input-group-addon roundedLeft" style="width: 100px">Couleur</span>
+                            <input type="color" class="form-control input-sm cursor" style="width: 50px;" value="${item.color || '#2980b9'}" oninput="$(this).next().val(this.value)">
+                            <input style="width:190px;" class="input-sm form-control roundedRight jcCmdListOptions" data-id="item-color-${item.id}" data-index="${item.index}" value="${item.color || ''}" placeholder="Celle de chaque événement">
+                        </div>`;
+    }
+
     curOption += `</div>`;
     // --- END left part --
 
@@ -779,6 +787,10 @@ $('.eqLogicAction[data-action=showStreamingServices]').off('click').on('click', 
     closeText: ''
   });
   $('#streamingServicesModal').load('index.php?v=d&plugin=JeedomConnect&modal=streamingServices.JeedomConnect').dialog('open');
+})
+
+$('.eqLogicAction[data-action=downloadApp]').off('click').on('click', function () {
+  window.open('https://jeedomconnect-team.github.io/jc-doc/download', '_blank', 'noopener');
 })
 
 $('.eqLogicAction[data-action=showCommunity]').off('click').on('click', function () {
@@ -1235,7 +1247,7 @@ function displayJCWarning() {
   shuffle(varButton);
 
   getSimpleModal({
-    title: "Important - JeedomConnect - A lire",
+    title: "Important - JeeConnect - A lire",
     width: 0.5 * $(window).width(),
     hideCloseButton: true,
     hideActionButton: true,
@@ -1276,6 +1288,13 @@ function openAssistantWidgetModal(id, event, sessionId) {
   if (event !== undefined) event.stopPropagation();
   $('#md_modal').dialog({ title: "{{Configuration de l'équipement}}" });
   $('#md_modal').load('index.php?v=d&plugin=JeedomConnect&modal=assistant.JeedomConnect&eqLogicId=' + id + '&sessionId=' + encodeURIComponent(sessionId || '')).dialog('open');
+  // the session list of the equipment page shows each session's number of widgets: read again once closed
+  $('#md_modal').off('dialogclose.jcSessions').one('dialogclose.jcSessions', function () {
+    if (typeof jcLoadSessions === 'function' && $('#jcSession-select').length
+      && String($('.eqLogicAttr[data-l1key=id]').value()) === String(id)) {
+      jcLoadSessions();
+    }
+  });
 }
 
 

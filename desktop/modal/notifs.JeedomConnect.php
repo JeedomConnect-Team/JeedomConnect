@@ -18,7 +18,7 @@ if (!isConnect('admin')) {
   throw new Exception('{{401 - Accès non autorisé}}');
 }
 
-/** @var eqLogic */
+/** @var JeedomConnect */
 $eqLogic = eqLogic::byId(init('eqLogicId'));
 sendVarToJS('apiKey', $eqLogic->getConfiguration('apiKey'));
 sendVarToJS('platformOs', $eqLogic->getConfiguration('platformOs'));
@@ -40,10 +40,10 @@ include_file('desktop', 'md/css/materialdesignicons', 'css', 'JeedomConnect');
   <div id="widgetNotifContainer" class="col-sm-12">
 
     <div id="detailMenu" class="col-sm-2 " style="margin-right: 20px;">
-      <legend> {{Notifications Jeedom Connect}}</legend>
+      <legend> {{Notifications JeeConnect}}</legend>
       <div class="tab fixed">
         <?php
-        if ($eqLogic->getConfiguration('platformOs') == 'android') {
+        if ($eqLogic->getConfiguration('platformOs') == 'android' || $eqLogic->isComputer()) {
           echo '<button class="tablinks" data-link="channelsTab">Canaux</button>';
         }
         ?>
@@ -64,6 +64,7 @@ include_file('desktop', 'md/css/materialdesignicons', 'css', 'JeedomConnect');
           <div class="alert alert-info">
             Vous pouvez ici configurer les canaux de notification (Android 8+). Sur Android (8+), une application peut avoir plusieurs canaux de notifications.
             Chaque canal peut être personnalisé par l'utilisateur (Sonnerie, vibreur, importance...)
+            Sur un ordinateur, le son et l'importance de chaque canal se règlent dans l'application.
           </div>
           <img src="" />
         </div>

@@ -179,6 +179,43 @@ class JeedomConnectDeviceControl {
                 $device['statusText'] = $hasStatus ? ($device['status'] == 'on' ? "Ouvert" : "Fermé") : "";
                 break;
 
+            case 'garage':
+                $deviceType = "TYPE_GARAGE";
+                // one impulse command (toggle) for what has no command of its own
+                $toggle = $widget['toggleAction'] ?? null;
+                $device['onAction'] = JeedomConnectUtils::getActionCmd($widget['openAction'] ?? $toggle);
+                $device['offAction'] = JeedomConnectUtils::getActionCmd($widget['closeAction'] ?? $toggle);
+                $controlTemplate = ($device['onAction'] !== null && $device['offAction'] !== null) ? "TYPE_TOGGLE" : "TYPE_STATELESS";
+                if ($controlTemplate == "TYPE_STATELESS") $device['action'] = $device['onAction'] ?? $device['offAction'];
+                $device = array_merge($device, JeedomConnectUtils::getGarageState(
+                    $cmdData[$widget['statusInfo']['id'] ?? ''] ?? null, !empty($widget['statusInfo']['invert'])));
+                break;
+
+            case 'lock':
+                // on = locked
+                $deviceType = "TYPE_LOCK";
+                $device['onAction'] = JeedomConnectUtils::getActionCmd($widget['lockAction'] ?? null);
+                $device['offAction'] = JeedomConnectUtils::getActionCmd($widget['unlockAction'] ?? null);
+                $controlTemplate = ($device['onAction'] !== null && $device['offAction'] !== null) ? "TYPE_TOGGLE" : "TYPE_STATELESS";
+                if ($controlTemplate == "TYPE_STATELESS") $device['action'] = $device['onAction'] ?? $device['offAction'];
+                $value = $cmdData[$widget['statusInfo']['id'] ?? ''] ?? null;
+                $known = $value !== null && $value !== '';
+                $device['status'] = $known ? self::getTranslatedStatus($cmdData, $widget) : null;
+                $device['statusText'] = !$known ? '' : ($device['status'] == 'on' ? "Verrouillée" : "Déverrouillée");
+                $device['icon'] = 'ic_fluent_lock_closed_24_regular';
+                break;
+
+            case 'siren':
+                // stop only: a tap never triggers it
+                $controlTemplate = "TYPE_STATELESS";
+                $device['action'] = JeedomConnectUtils::getActionCmd($widget['offAction'] ?? null);
+                $value = $cmdData[$widget['statusInfo']['id'] ?? ''] ?? null;
+                $known = $value !== null && $value !== '';
+                $device['status'] = $known ? self::getTranslatedStatus($cmdData, $widget) : null;
+                $device['statusText'] = !$known ? '' : ($device['status'] == 'on' ? "En marche" : "Prête");
+                $device['icon'] = 'ic_fluent_alert_urgent_24_regular';
+                break;
+
             case 'generic-action-other':
                 $device['icon'] = 'ic_fluent_filmstrip_play_24_regular';
                 $device['action'] = JeedomConnectUtils::getActionCmd($widget['actions'][0] ?? null); // we only consider the first action
@@ -227,7 +264,9 @@ class JeedomConnectDeviceControl {
                 $device['onAction'] = JeedomConnectUtils::getActionCmd($widget['onAction']);
                 $device['offAction'] = JeedomConnectUtils::getActionCmd($widget['offAction']);
                 $device['status'] = self::getTranslatedStatus($cmdData, $widget);
-                $device['statusText'] = $device['status'] == 'on' ? "ON" : "OFF";
+                // same texts as in the app (Texte 0 / Texte 1), ON / OFF when not set
+                $text = strval($widget[$device['status'] == 'on' ? 'text1' : 'text0'] ?? '');
+                $device['statusText'] = $text !== '' ? $text : ($device['status'] == 'on' ? "ON" : "OFF");
                 break;
 
             case 'pir':
@@ -260,6 +299,8 @@ class JeedomConnectDeviceControl {
 
             case 'shutter':
                 $deviceType = 'TYPE_SHUTTER';
+                // position shown inverted in the app (useWidget)
+                $isInverted = $widget['statusInfo']['subType'] == "numeric" && !empty($widget['statusInfo']['invert']);
                 if ($widget['statusInfo']['subType'] == "numeric") {
                     if (key_exists('positionAction', $widget) && $widget['positionAction']['id'] != null) {
                         if ($widget['upAction']['id'] != null && $widget['downAction']['id'] != null) {
@@ -279,11 +320,19 @@ class JeedomConnectDeviceControl {
                     $device['onAction'] = JeedomConnectUtils::getActionCmd($widget['upAction']);
                     $device['offAction'] = JeedomConnectUtils::getActionCmd($widget['downAction']);
                     $device['status'] = self::getTranslatedStatus($cmdData, $widget);
+                    if ($isInverted) {
+                        // closed at the maximum only: 30 of 100 is open at 70 %
+                        $max = is_numeric($widget['statusInfo']['maxValue'] ?? null) ? floatval($widget['statusInfo']['maxValue']) : 100;
+                        $device['status'] = floatval($cmdData[$widget['statusInfo']['id']] ?? 0) < $max ? 'on' : 'off';
+                    }
                     $device['statusText'] = ($device['status'] == 'on') ? "Ouvert" : "Fermé";
                 }
                 if (($controlTemplate == "TYPE_RANGE" || $controlTemplate == "TYPE_TOGGLE_RANGE") && key_exists('positionAction', $widget)) {
                     $device['rangeAction'] = JeedomConnectUtils::getActionCmd($widget['positionAction']);
                     JeedomConnectUtils::getRangeStatus($cmdData, $widget['statusInfo'], $device);
+                    // rangeStatus stays the command's own value: the app inverts what it shows and what it sends
+                    // (an older app ignores the flag and does neither)
+                    if ($isInverted) $device['rangeInvert'] = true;
                 }
 
                 break;
@@ -319,6 +368,72 @@ class JeedomConnectDeviceControl {
                     $color = $cmdData[$widget['colorInfo']['id']];
                     if (is_string($color) && strlen($color) == 7 && substr($color, 0, 1) === "#") {
                         $device['colorEnabled'] = "#80" . substr($color, 1);
+                    }
+                }
+                break;
+
+            case 'weather':
+                $value = $cmdData[$widget['tempInfo']['id'] ?? ''] ?? '';
+                $texts = array(
+                    is_numeric($value) ? round($value, 1) . ' ' . (($widget['tempInfo']['unit'] ?? '') ?: '°C') : '',
+                    ucfirst(strval($cmdData[$widget['statusInfo']['id'] ?? ''] ?? ''))
+                );
+                $device['statusText'] = implode(' · ', array_filter($texts, 'strlen'));
+                $device['icon'] = 'ic_fluent_weather_partly_cloudy_day_24_regular';
+                break;
+
+            case 'energy':
+                $device['statusText'] = JeedomConnectUtils::getEnergyText($widget, $cmdData);
+                $device['icon'] = 'ic_fluent_flash_24_regular';
+                break;
+
+            case 'tempo':
+                $device['statusText'] = JeedomConnectUtils::getTempoText($widget, $cmdData);
+                $device['icon'] = 'ic_fluent_calendar_ltr_24_regular';
+                break;
+
+            case 'calendar':
+                // the event in progress or the next one
+                $device['statusText'] = JeedomConnectCalendar::getNextText($widget);
+                $device['icon'] = 'ic_fluent_calendar_ltr_24_regular';
+                break;
+
+            case 'air-quality':
+            case 'fan':
+            case 'water-heater':
+            case 'humidifier':
+            case 'valve':
+            case 'presence':
+            case 'timer':
+            case 'counter':
+            case 'tv-remote':
+            case 'robot':
+                $state = JeedomConnectUtils::getDeviceState($widget, $cmdData);
+                $device['status'] = $state['status'];
+                $device['statusText'] = $state['statusText'];
+                $types = array(
+                    'fan' => 'TYPE_FAN', 'water-heater' => 'TYPE_WATER_HEATER', 'valve' => 'TYPE_VALVE', 'tv-remote' => 'TYPE_TV',
+                    'robot' => ($widget['kind'] ?? '') == 'mower' ? 'TYPE_MOWER' : 'TYPE_VACUUM',
+                    'humidifier' => ($widget['kind'] ?? '') == 'dehumidifier' ? 'TYPE_DEHUMIDIFIER' : 'TYPE_HUMIDIFIER'
+                );
+                $icons = array(
+                    'air-quality' => 'leaf_two', 'fan' => 'weather_squalls', 'water-heater' => 'water', 'humidifier' => 'drop', 'valve' => 'water',
+                    'presence' => 'people', 'timer' => 'timer', 'counter' => 'number_symbol', 'tv-remote' => 'tv', 'robot' => 'bot'
+                );
+                $deviceType = $types[$widgetType] ?? $deviceType;
+                $device['icon'] = 'ic_fluent_' . $icons[$widgetType] . '_24_regular';
+                // on / off (open / close) only: speeds, setpoints and modes stay in the app
+                if (key_exists($widgetType, $types)) {
+                    $toggle = $widgetType == 'tv-remote' ? ($widget['toggleAction'] ?? null) : null;
+                    // robot: starts, else back to its base (without it: stops or pauses)
+                    $on = JeedomConnectUtils::getActionCmd($widget[array('valve' => 'openAction', 'robot' => 'startAction')[$widgetType] ?? 'onAction'] ?? $toggle);
+                    $off = JeedomConnectUtils::getActionCmd($widgetType == 'robot' ? ($widget['dockAction'] ?? ($widget['stopAction'] ?? ($widget['pauseAction'] ?? null)))
+                        : ($widget[$widgetType == 'valve' ? 'closeAction' : 'offAction'] ?? $toggle));
+                    // state unknown: a tap wouldn't say what it does
+                    if ($on !== null && $off !== null && ($cmdData === null || $state['status'] !== null)) {
+                        $controlTemplate = "TYPE_TOGGLE";
+                        $device['onAction'] = $on;
+                        $device['offAction'] = $off;
                     }
                 }
                 break;

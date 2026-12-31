@@ -733,7 +733,7 @@ try {
 	}
 
 	// multi-session: layouts of one equipment; the app shows one of them and switches itself
-	if (in_array(init('action'), array('getSessions', 'addSession', 'renameSession', 'removeSession'))) {
+	if (in_array(init('action'), array('getSessions', 'addSession', 'renameSession', 'removeSession', 'showSession'))) {
 		/** @var JeedomConnect $eqLogic */
 		$eqLogic = JeedomConnect::byId(init('eqId'));
 		if (!is_object($eqLogic)) {
@@ -754,12 +754,19 @@ try {
 			case 'removeSession':
 				$eqLogic->removeSession((string) init('sessionId', ''));
 				break;
+			case 'showSession':
+				// the phone gets the new config at its next GET_EVENTS (or after WELCOME when it comes back)
+				$eqLogic->setActiveSession((string) init('sessionId', ''));
+				break;
 		}
 		$eqLogic->setSession(null);
 		ajax::success(array(
 			'active' => $eqLogic->getSessionId(),
 			'sessions' => array_map(function ($session) use ($eqLogic) {
-				return array('id' => $session['id'], 'name' => $session['name'], 'configKey' => $eqLogic->getConfigKey($session['id']));
+				return array(
+					'id' => $session['id'], 'name' => $session['name'], 'configKey' => $eqLogic->getConfigKey($session['id']),
+					'label' => $eqLogic->getSessionLabel($session),
+				);
 			}, $eqLogic->getSessions()),
 			'added' => is_null($added) ? null : array('id' => $added['id'], 'configKey' => $eqLogic->getConfigKey($added['id'])),
 		));
@@ -966,6 +973,10 @@ try {
 			array_push($result, $cmd);
 		}
 		ajax::success($result);
+	}
+
+	if (init('action') == 'getCalendars') {
+		ajax::success(array('available' => JeedomConnectCalendar::isAvailable(), 'calendars' => JeedomConnectCalendar::getCalendars()));
 	}
 
 	if (init('action') == 'getCmd') {

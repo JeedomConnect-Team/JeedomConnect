@@ -22,8 +22,11 @@ require_once dirname(__FILE__) . "/../class/JeedomConnectActions.class.php";
 ob_end_clean();
 
 
-function sse($data = null) {
+// id: version of the layout the app holds. It sends it back (Last-Event-ID) when it reopens a stream
+// that was cut, without a new CONNECT
+function sse($data = null, $id = null) {
   if (!is_null($data)) {
+    if (!is_null($id)) echo "id:" . $id . "\r\n";
     echo "data:" . json_encode($data);
     echo "\r\n\r\n";
     if (@ob_get_level() > 0) for ($i = 0; $i < @ob_get_level(); $i++) @ob_flush();
@@ -52,6 +55,11 @@ try {
 
   // the session shown, or the widgets of an external connection (multi-Jeedom)
   $config = apiHelper::getPhoneConfig($eqLogic);
+  $configVersion = $config['payload']['configVersion'];
+  // reopened: a layout changed during the cut is then sent by the first GET_EVENTS
+  if (is_numeric($_SERVER['HTTP_LAST_EVENT_ID'] ?? null)) {
+    $configVersion = intval($_SERVER['HTTP_LAST_EVENT_ID']);
+  }
   $lastReadTimestamp = time();
   $lastHistoricReadTimestamp = time();
   $step = 0;
@@ -59,7 +67,8 @@ try {
   sse(
     json_encode(
       apiHelper::getAllInformations($eqLogic)
-    )
+    ),
+    $configVersion
   );
 
   $eqLogic->setConfiguration('sessionId', $id);
@@ -103,7 +112,7 @@ try {
 
 
     $params = array(
-      'configVersion' => $config['payload']['configVersion'],
+      'configVersion' => $configVersion,
       'lastReadTimestamp' => $lastReadTimestamp,
       'lastHistoricReadTimestamp' => $lastHistoricReadTimestamp,
     );
@@ -133,6 +142,7 @@ try {
         if ($result['type'] ==  "CONFIG_AND_INFOS") {
           // JCLog::debug("eventServer - saving new config ! => " . json_encode($result['payload']['config']));
           $config = $result['payload']['config'];
+          $configVersion = $config['payload']['configVersion'];
         }
         $sendInfo = true;
       }
@@ -143,7 +153,7 @@ try {
         } else {
           JCLog::trace("[SSE] eventServer sending => " . json_encode($result));
         }
-        sse(json_encode($result));
+        sse(json_encode($result), $configVersion);
       }
     }
 
@@ -151,7 +161,7 @@ try {
       $step += 1;
       if ($step == 5) {
         // JCLog::debug("eventServer heartbeat to #" . $id);
-        sse(json_encode(array('event' => 'heartbeat')));
+        sse(json_encode(array('event' => 'heartbeat')), $configVersion);
         $step = 0;
       }
     }

@@ -26,9 +26,20 @@ if (!$eqLogic->hasSession($sessionId)) $sessionId = '';
 sendVarToJS('apiKey', $eqLogic->getConfigKey($sessionId));
 
 $eqName = $eqLogic->getName();
-if (count($eqLogic->getSessions()) > 1) {
-  $eqName .= ' &gt; ' . htmlspecialchars($eqLogic->getSessionName($sessionId));
+
+// session picker at the top of the modal (only with several sessions): reloads the modal on the chosen one
+$sessionOptions = '';
+$sessions = $eqLogic->getSessions();
+if (count($sessions) > 1) {
+  $shownSession = $eqLogic->getSessionId();
+  foreach ($sessions as $session) {
+    $label = htmlspecialchars($eqLogic->getSessionLabel($session)) . ($session['id'] === $shownSession ? ' ({{affichée dans l\'application}})' : '');
+    $selected = ($session['id'] === $sessionId) ? ' selected' : '';
+    $sessionOptions .= '<option value="' . htmlspecialchars($session['id']) . '"' . $selected . '>' . $label . '</option>';
+  }
 }
+sendVarToJS('jcAssistantEqId', $eqLogic->getId());
+sendVarToJS('jcAssistantSessionId', $sessionId);
 
 
 include_file('desktop', 'assistant.JeedomConnect', 'css', 'JeedomConnect');
@@ -139,6 +150,12 @@ foreach ($summaryConfig as $index => $summary) {
 
   <div id="" class="col-sm-12">
     <legend class="col-sm-3 pull-left">Personnalisation de &gt; <?= $eqName ?> &lt;</legend>
+    <?php if ($sessionOptions !== '') { ?>
+      <div class="pull-left form-inline" style="margin-top: 4px;">
+        <label for="jcAssistantSession" style="margin-right: 5px;">{{Session}}</label>
+        <select id="jcAssistantSession" class="form-control input-sm" style="width: auto;" onchange="jcAssistantSwitchSession(this.value)"><?= $sessionOptions ?></select>
+      </div>
+    <?php } ?>
     <div class="pull-right">
       <a class="btn btn-success pull-right" onclick="save()"><i class="fa fa-check-circle"></i> {{Sauvegarder}}</a>
       <a class="btn btn-danger pull-right" onclick="resetConfig()"><i class="fa fa-times-circle"></i> {{Réinitialiser}}</a>
@@ -174,7 +191,7 @@ foreach ($summaryConfig as $index => $summary) {
           <div class="alert alert-info">
             Vous pouvez ici configurer les menus du bas dans l'application. Choisissez une icône et de préférence un nom court.
           </div>
-          <img src="plugins/JeedomConnect/desktop/img/bottom_tab.webp" />
+          <img src="plugins/JeedomConnect/desktop/img/bottom_tab.webp?v=2" width="256" />
         </div>
       </div>
 
@@ -191,7 +208,7 @@ foreach ($summaryConfig as $index => $summary) {
           <div class="alert alert-info">
             Chaque menu du bas peut avoir une liste de menu haut.
           </div>
-          <img src="plugins/JeedomConnect/desktop/img/top_tab.webp" />
+          <img src="plugins/JeedomConnect/desktop/img/top_tab.webp?v=2" width="256" />
         </div>
       </div>
 
@@ -337,7 +354,7 @@ foreach ($summaryConfig as $index => $summary) {
           <div class="alert alert-info">
             Vous pouvez ajouter des widgets, ainsi que des groupes pour les classer.
           </div>
-          <img src="plugins/JeedomConnect/desktop/img/widget.webp" />
+          <img src="plugins/JeedomConnect/desktop/img/widget.webp?v=2" width="256" />
         </div>
       </div>
 
@@ -420,16 +437,18 @@ foreach ($summaryConfig as $index => $summary) {
           <h3>Météo</h3>
 
           <div class="input-group " style="width: 90%">
-            Equipement
-            <input class="roundedLeft" style="margin-left:5px; width:400px" id="weather-input" value="" disabled>
-            <a class="btn btn-default listEquipementInfo" tooltip="Sélectionner un équipement" onclick="getWeatherEq();"><i class="fas fa-list-alt"></i></a>
-            <i class="mdi mdi-minus-circle" style="color:rgb(185, 58, 62);font-size:24px;" aria-hidden="true" onclick="removeWeatherEq();"></i>
+            Widget météo
+            <select id="weather-select" style="margin-left:5px; width:400px" onchange="setClockWeather(this.value)"></select>
+          </div>
+          <div id="weather-none" class="alert alert-warning" style="display:none; width: 90%; margin-top: 10px;">
+            Vous n'avez pas encore de widget Météo : créez-en un sur la page du plugin (Ajouter un widget → Météo, puis « Création automatique » pour le remplir depuis votre équipement météo).
           </div>
 
         </div>
         <div class="rightContent">
           <div class="alert alert-info">
-            Vous pouvez ici configurer la météo. Seul le plugin officiel Weather est compatible.
+            Choisissez le widget Météo affiché avec l'horloge de la barre du haut de l'application. Il n'a pas besoin d'être placé dans un menu.
+            Ce choix se fait aussi dans l'application : Préférences → Barre du haut.
           </div>
         </div>
       </div>
