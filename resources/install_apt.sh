@@ -14,4 +14,15 @@ wget https://raw.githubusercontent.com/NebzHB/dependance.lib/master/pyenv.lib --
 # VENV_DIR=${BASE_DIR}/venv
 # APT_PACKAGES="first1 second2"
 
+# A package of the venv without its RECORD file can't be upgraded by pip ("uninstall-no-record-file"),
+# and pyenv.lib keeps the venv while the Python version is the same: each installation would fail.
+# Remove such a venv, launchInstall creates it again.
+for distInfo in "${BASE_DIR:?}"/venv/lib/python3*/site-packages/*.dist-info; do
+  if [ -d "$distInfo" ] && [ ! -f "$distInfo/RECORD" ]; then
+    echo "** venv damaged ($(basename "$distInfo")), it will be created again **"
+    rm -rf "${BASE_DIR:?}/venv"
+    break
+  fi
+done
+
 launchInstall
