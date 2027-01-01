@@ -1343,6 +1343,12 @@ $("#carConfig-btn").click(function () {
   $('#md_modal').load('index.php?v=d&plugin=JeedomConnect&modal=car.JeedomConnect&eqLogicId=' + $('.eqLogicAttr[data-l1key=id]').value()).dialog('open');
 });
 
+// the same for the watch, which has its own (Preferences -> Watch)
+$("#watchConfig-btn").click(function () {
+  $('#md_modal').dialog({ title: "{{Configuration montre}}" });
+  $('#md_modal').load('index.php?v=d&plugin=JeedomConnect&modal=car.JeedomConnect&watch=1&eqLogicId=' + $('.eqLogicAttr[data-l1key=id]').value()).dialog('open');
+});
+
 // ------------- END ASSISTANT BUTTON
 
 

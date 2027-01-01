@@ -651,6 +651,18 @@ $jsClickCommunityPost = 'createCommunityPostJC';
 							</div>
 
 							<div class="form-group">
+								<label class="col-sm-3 control-label">{{Montre}}
+									<sup>
+										<i class="fas fa-question-circle floatright" style="color: var(--al-info-color) !important;" title="{{Favoris et navigation affichés sur une montre Wear OS associée avec l'application Android}}"></i>
+									</sup>
+								</label>
+								<div class="col-sm-7">
+									<a class="btn btn-success" id="watchConfig-btn"><i class="far fa-clock"></i> {{Configurer}}
+									</a>
+								</div>
+							</div>
+
+							<div class="form-group">
 								<label class="col-sm-3 control-label">{{Accès scénarios}}</label>
 								<div class="col-sm-7">
 									<input class="eqLogicAttr form-control" data-l1key="configuration" data-l2key="scenariosEnabled" type="checkbox" placeholder="{{}}">

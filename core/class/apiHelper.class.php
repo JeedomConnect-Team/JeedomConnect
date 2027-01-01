@@ -20,7 +20,7 @@ require_once dirname(__FILE__) . "/../../../../core/php/core.inc.php";
 require_once dirname(__FILE__) . "/FrigateClient.class.php";
 
 class apiHelper {
-  public static $_skipLog = array('GET_EVENTS', 'GET_LOG', 'SET_FACE_DETECTED', 'GET_CAR_EVENTS');
+  public static $_skipLog = array('GET_EVENTS', 'GET_LOG', 'SET_FACE_DETECTED', 'GET_CAR_EVENTS', 'GET_WATCH_EVENTS');
 
   /**
    * Only for the administrators (JeedomConnect::isAppAdmin): what changes Jeedom, the plugin or the widgets of
@@ -803,8 +803,29 @@ class apiHelper {
 
         case 'GET_CAR_EVENTS':
           // long polling over plain HTTP only: waiting here would block the websocket daemon for every client
-          $result = JeedomConnectCar::getEvents($eqLogic, $type != 'API' ? null : ($param['lastReadTimestamp'] ?? null), $param['lastHash'] ?? null, !empty($param['withProtected']));
+          $result = JeedomConnectCar::getEvents($eqLogic, $type != 'API' ? null : ($param['lastReadTimestamp'] ?? null), $param['lastHash'] ?? null);
           return JeedomConnectUtils::addTypeInPayload($result, 'SET_CAR_DEVICES');
+          break;
+
+        // the watch (Wear OS): its own favorites and navigation, same payloads as the car
+        case 'GET_WATCH_CONFIG':
+          $result = JeedomConnectCar::getConfig($eqLogic, true);
+          return JeedomConnectUtils::addTypeInPayload($result, 'SET_WATCH_CONFIG');
+          break;
+
+        case 'SET_WATCH_FAVORITES':
+          $result = JeedomConnectCar::setFavorites($eqLogic, $param['favorites'] ?? null, true);
+          return JeedomConnectUtils::addTypeInPayload($result, 'SET_WATCH_CONFIG');
+          break;
+
+        case 'SET_WATCH_NAVIGATION':
+          $result = JeedomConnectCar::setNavigation($eqLogic, $param['navigation'] ?? null, true);
+          return JeedomConnectUtils::addTypeInPayload($result, 'SET_WATCH_CONFIG');
+          break;
+
+        case 'GET_WATCH_EVENTS':
+          $result = JeedomConnectCar::getEvents($eqLogic, $type != 'API' ? null : ($param['lastReadTimestamp'] ?? null), $param['lastHash'] ?? null, true);
+          return JeedomConnectUtils::addTypeInPayload($result, 'SET_WATCH_DEVICES');
           break;
 
         case 'ADD_AUTOMATION':

@@ -15,7 +15,8 @@
  */
 
 // Car configuration of an equipment (desktop/modal/car.JeedomConnect.php): the same settings as the app's
-// Preferences -> Car (prefCar.js / prefCarFavorites.js), saved through JeedomConnectCar like the app does.
+// Preferences -> Car, saved through JeedomConnectCar like the app does. Or those of the watch (jcCarIsWatch): its own
+// favorites and navigation.
 
 var jcCarConfig = null;
 
@@ -48,7 +49,7 @@ function jcCarCall(action, data, onSuccess) {
   $.ajax({
     type: 'POST',
     url: 'plugins/JeedomConnect/core/ajax/jeedomConnect.ajax.php',
-    data: Object.assign({ action: action, eqLogicId: jcCarEqLogicId }, data),
+    data: Object.assign({ action: action, eqLogicId: jcCarEqLogicId, watch: jcCarIsWatch ? 1 : 0 }, data),
     dataType: 'json',
     error: function (request, status, error) {
       handleAjaxError(request, status, error, $('#jc-car-alert'));

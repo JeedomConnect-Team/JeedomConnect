@@ -18,12 +18,20 @@ class JeedomConnectCar {
     private static $_excludedTypes = array('camera', 'remote');
 
     /**
-     * Car configuration, used by the app settings screen
+     * The watch (Wear OS) is shown its favorites like a car, but has its own list and navigation, and can ask for
+     * the code of a protected command: every public method says which one it is for ($forWatch)
+     */
+    private static $_forWatch = false;
+
+    /**
+     * Car (or watch) configuration, used by the app settings screen
      *
      * @param JeedomConnect $eqLogic
+     * @param bool $forWatch
      * @return array favorites : ordered widget ids, available : every widget usable in the car
      */
-    public static function getConfig($eqLogic) {
+    public static function getConfig($eqLogic, $forWatch = false) {
+        self::$_forWatch = $forWatch;
         if (!is_object($eqLogic)) {
             throw new Exception('No equipment found');
         }
@@ -61,13 +69,14 @@ class JeedomConnectCar {
     }
 
     /**
-     * Save the ordered list of car favorites
+     * Save the ordered list of favorites of the car or of the watch
      *
      * @param JeedomConnect $eqLogic
      * @param array|null $favorites widget ids
      * @return array the new configuration (same as getConfig)
      */
-    public static function setFavorites($eqLogic, $favorites) {
+    public static function setFavorites($eqLogic, $favorites, $forWatch = false) {
+        self::$_forWatch = $forWatch;
         if (!is_object($eqLogic)) {
             throw new Exception('No equipment found');
         }
@@ -86,20 +95,21 @@ class JeedomConnectCar {
             }
         }
 
-        JCLog::debug('car favorites for ' . $eqLogic->getName() . ' : ' . json_encode($res));
-        $eqLogic->setConfiguration('carFavorites', $res);
+        JCLog::debug(($forWatch ? 'watch' : 'car') . ' favorites for ' . $eqLogic->getName() . ' : ' . json_encode($res));
+        $eqLogic->setConfiguration($forWatch ? 'watchFavorites' : 'carFavorites', $res);
         $eqLogic->save(true);
 
-        return self::getConfig($eqLogic);
+        return self::getConfig($eqLogic, $forWatch);
     }
 
     /**
-     * Car favorites with their current state, in the user order
+     * Car (or watch) favorites with their current state, in the user order
      *
      * @param JeedomConnect $eqLogic
      * @return array
      */
-    public static function getDevices($eqLogic) {
+    public static function getDevices($eqLogic, $forWatch = false) {
+        self::$_forWatch = $forWatch;
         if (!is_object($eqLogic)) {
             throw new Exception('No equipment found');
         }
@@ -231,11 +241,11 @@ class JeedomConnectCar {
      * @param JeedomConnect $eqLogic
      * @param float|null $lastReadTimestamp datetime returned by the previous call
      * @param string|null $lastHash hash returned by the previous call
-     * @param bool $withProtected the client can ask for the code (watch): see $_withProtected
+     * @param bool $forWatch
      * @return array
      */
-    public static function getEvents($eqLogic, $lastReadTimestamp, $lastHash = null, $withProtected = false) {
-        self::$_withProtected = $withProtected;
+    public static function getEvents($eqLogic, $lastReadTimestamp, $lastHash = null, $forWatch = false) {
+        self::$_forWatch = $forWatch;
         if (!is_object($eqLogic)) {
             throw new Exception('No equipment found');
         }
@@ -247,7 +257,7 @@ class JeedomConnectCar {
             $cmdIds = self::getFavoritesInfoCmdIds($eqLogic);
             $end = time() + self::EVENTS_MAX_WAIT;
             if ($lastHash !== null) {
-                $result = self::getDevices($eqLogic);
+                $result = self::getDevices($eqLogic, $forWatch);
                 $lastCheck = time();
                 while (self::payloadHash($result) === $lastHash && time() < $end) {
                     sleep(1);
@@ -255,7 +265,7 @@ class JeedomConnectCar {
                     $datetime = $events['datetime'];
                     if (!self::hasCmdUpdate($events['result'], $cmdIds) && time() - $lastCheck < 5) continue;
                     $lastCheck = time();
-                    $result = self::getDevices($eqLogic);
+                    $result = self::getDevices($eqLogic, $forWatch);
                 }
             } else {
                 while (true) {
@@ -267,7 +277,7 @@ class JeedomConnectCar {
             }
         }
 
-        if ($result === null) $result = self::getDevices($eqLogic);
+        if ($result === null) $result = self::getDevices($eqLogic, $forWatch);
         $result['hash'] = self::payloadHash($result);
         $result['datetime'] = $datetime;
         return $result;
@@ -308,20 +318,20 @@ class JeedomConnectCar {
      * @param string $navigation one of NAVIGATION_MODES
      * @return array the new configuration (same as getConfig)
      */
-    public static function setNavigation($eqLogic, $navigation) {
+    public static function setNavigation($eqLogic, $navigation, $forWatch = false) {
         if (!is_object($eqLogic)) {
             throw new Exception('No equipment found');
         }
         if (!in_array($navigation, self::NAVIGATION_MODES, true)) {
             throw new Exception('unknown navigation mode ' . json_encode($navigation));
         }
-        $eqLogic->setConfiguration('carNavigation', $navigation);
+        $eqLogic->setConfiguration($forWatch ? 'watchNavigation' : 'carNavigation', $navigation);
         $eqLogic->save(true);
-        return self::getConfig($eqLogic);
+        return self::getConfig($eqLogic, $forWatch);
     }
 
     private static function getNavigation($eqLogic) {
-        $navigation = $eqLogic->getConfiguration('carNavigation', 'none');
+        $navigation = $eqLogic->getConfiguration(self::$_forWatch ? 'watchNavigation' : 'carNavigation', 'none');
         return in_array($navigation, self::NAVIGATION_MODES, true) ? $navigation : 'none';
     }
 
@@ -579,7 +589,7 @@ class JeedomConnectCar {
      * @return array<string>
      */
     private static function getFavorites($eqLogic) {
-        $favorites = $eqLogic->getConfiguration('carFavorites', array());
+        $favorites = $eqLogic->getConfiguration(self::$_forWatch ? 'watchFavorites' : 'carFavorites', array());
         return is_array($favorites) ? array_map('strval', $favorites) : array();
     }
 
@@ -641,9 +651,6 @@ class JeedomConnectCar {
             return null;
         }
     }
-
-    /** a device whose commands all need a code keeps them: only for a client able to ask for it */
-    private static $_withProtected = false;
 
     /** widgets already reported by getCarDevice (GET_CAR_EVENTS recomputes every 5 s in one request) */
     private static $_failedWidgets = array();
@@ -1057,10 +1064,10 @@ class JeedomConnectCar {
         }
 
         // challenges are handled per action by the clients (ON can need a confirmation while OFF doesn't)
-        // only when every action needs a PIN is there nothing left to do from the car (a folder keeps
+        // only when every action needs a PIN is there nothing left to do from the car (the watch asks for it; a folder keeps
         // its members, which have their own actions)
         $pinCount = count(array_keys(array_column($actions, 'challenge'), 'PIN'));
-        if (!self::$_withProtected && $device['mode'] != 'folder' && count($actions) > 0 && $pinCount == count($actions)) {
+        if (!self::$_forWatch && $device['mode'] != 'folder' && count($actions) > 0 && $pinCount == count($actions)) {
             $device['mode'] = 'readonly';
             $device['protected'] = true;
             unset($device['onAction'], $device['offAction'], $device['action'], $device['actions'], $device['rangeAction'], $device['range'], $device['panel']);

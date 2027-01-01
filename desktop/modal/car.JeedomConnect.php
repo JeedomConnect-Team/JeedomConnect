@@ -25,6 +25,10 @@ if (!is_object($eqLogic)) {
   throw new Exception('{{Équipement introuvable}}');
 }
 
+// the same window for the car and for the watch, each with its own favorites and navigation
+$isWatch = init('watch') == 1;
+sendVarToJS('jcCarIsWatch', $isWatch);
+
 // widget type -> name / image, like the widget list of the equipment page
 sendVarToJS('jcCarEqLogicId', $eqLogic->getId());
 sendVarToJS('jcCarTypeNames', JeedomConnect::getWidgetParam());
@@ -35,7 +39,11 @@ sendVarToJS('jcCarDefaultImage', plugin::byId('JeedomConnect')->getPathImgIcon()
 <div id="jc-car" style="padding:0 10px;">
   <div style="display:none;" id="jc-car-alert"></div>
   <div class="alert alert-info" style="margin-top:5px;">
+    <?php if ($isWatch) { ?>
+    {{Ce qui s'affiche sur la montre (Wear OS) pour cet équipement. Les mêmes réglages que dans l'application : Préférences → Montre. Chaque modification est enregistrée immédiatement.}}
+    <?php } else { ?>
     {{Ce qui s'affiche dans Android Auto, CarPlay et sur les voitures avec Android intégré pour cet équipement. Les mêmes réglages que dans l'application : Préférences → Voiture. Chaque modification est enregistrée immédiatement.}}
+    <?php } ?>
   </div>
 
   <legend><i class="fas fa-sitemap"></i> {{Navigation}}</legend>
@@ -45,7 +53,11 @@ sendVarToJS('jcCarDefaultImage', plugin::byId('JeedomConnect')->getPathImgIcon()
     <i class="fas fa-star"></i> {{Favoris}} <span id="jc-car-favorites-count" class="label label-info"></span>
   </legend>
   <div class="description" style="margin-bottom:5px;">
+    <?php if ($isWatch) { ?>
+    {{Glissez pour changer l'ordre. La tuile de la montre montre les 4 premiers : placez les plus utiles en premier.}}
+    <?php } else { ?>
     {{Glissez pour changer l'ordre. Au-delà du nombre de tuiles accepté par la voiture (6 au minimum), une tuile « Plus » ouvre la suite : placez les plus utiles en premier.}}
+    <?php } ?>
   </div>
   <ul id="jc-car-favorites" class="list-group" style="margin-bottom:15px;"></ul>
 
@@ -59,7 +71,11 @@ sendVarToJS('jcCarDefaultImage', plugin::byId('JeedomConnect')->getPathImgIcon()
   <ul id="jc-car-available" class="list-group" style="max-height:300px; overflow-y:auto;"></ul>
 
   <div class="description">
+    <?php if ($isWatch) { ?>
+    {{Pour une action protégée par un code, la montre demande ce code s'il n'a que des chiffres. Celles qui demandent une confirmation la demandent sur la montre. Les caméras, images, pages web et historiques ne s'affichent pas sur la montre.}}
+    <?php } else { ?>
     {{Les actions protégées par un code ne sont pas disponibles en voiture, et celles qui demandent une confirmation la demanderont sur l'écran de la voiture. Les caméras, images, pages web et historiques ne peuvent pas s'afficher en voiture.}}
+    <?php } ?>
   </div>
 </div>
 

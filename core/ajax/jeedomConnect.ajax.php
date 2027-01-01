@@ -864,23 +864,25 @@ try {
 		ajax::success(JeedomConnectWidgetLink::replaceCmds($map));
 	}
 
-	// car configuration (desktop/modal/car.JeedomConnect.php), same as the app's Preferences -> Car
+	// car configuration (desktop/modal/car.JeedomConnect.php), same as the app's Preferences -> Car and
+	// Preferences -> Watch (watch = 1)
 	if (in_array(init('action'), array('getCarConfig', 'setCarFavorites', 'setCarNavigation'))) {
 		/** @var JeedomConnect $eqLogic */
 		$eqLogic = eqLogic::byId(init('eqLogicId'));
 		if (!is_object($eqLogic) || $eqLogic->getEqType_name() != 'JeedomConnect') {
 			ajax::error('Erreur - équipement introuvable');
 		}
+		$forWatch = init('watch') == 1;
 		switch (init('action')) {
 			case 'getCarConfig':
-				ajax::success(JeedomConnectCar::getConfig($eqLogic));
+				ajax::success(JeedomConnectCar::getConfig($eqLogic, $forWatch));
 				break;
 			case 'setCarFavorites':
 				$favorites = json_decode(init('favorites', '[]'), true);
-				ajax::success(JeedomConnectCar::setFavorites($eqLogic, is_array($favorites) ? $favorites : array()));
+				ajax::success(JeedomConnectCar::setFavorites($eqLogic, is_array($favorites) ? $favorites : array(), $forWatch));
 				break;
 			case 'setCarNavigation':
-				ajax::success(JeedomConnectCar::setNavigation($eqLogic, init('navigation')));
+				ajax::success(JeedomConnectCar::setNavigation($eqLogic, init('navigation'), $forWatch));
 				break;
 		}
 	}
