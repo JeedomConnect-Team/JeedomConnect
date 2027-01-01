@@ -231,9 +231,11 @@ class JeedomConnectCar {
      * @param JeedomConnect $eqLogic
      * @param float|null $lastReadTimestamp datetime returned by the previous call
      * @param string|null $lastHash hash returned by the previous call
+     * @param bool $withProtected the client can ask for the code (watch): see $_withProtected
      * @return array
      */
-    public static function getEvents($eqLogic, $lastReadTimestamp, $lastHash = null) {
+    public static function getEvents($eqLogic, $lastReadTimestamp, $lastHash = null, $withProtected = false) {
+        self::$_withProtected = $withProtected;
         if (!is_object($eqLogic)) {
             throw new Exception('No equipment found');
         }
@@ -617,7 +619,7 @@ class JeedomConnectCar {
      *               devices) and folderActions (items, e.g. everything on / off)
      *  - readonly : information only (also used when every action needs a PIN, with protected = true)
      * Each action keeps its own 'challenge' : ACK = confirm before sending, PIN = refused in the car
-     * (no keyboard while driving)
+     * (no keyboard while driving), asked on the watch (GET_PWD)
      *
      * @param array $widget widget config
      * @param array|null $cmdData null if states are not needed
@@ -639,6 +641,9 @@ class JeedomConnectCar {
             return null;
         }
     }
+
+    /** a device whose commands all need a code keeps them: only for a client able to ask for it */
+    private static $_withProtected = false;
 
     /** widgets already reported by getCarDevice (GET_CAR_EVENTS recomputes every 5 s in one request) */
     private static $_failedWidgets = array();
@@ -1055,7 +1060,7 @@ class JeedomConnectCar {
         // only when every action needs a PIN is there nothing left to do from the car (a folder keeps
         // its members, which have their own actions)
         $pinCount = count(array_keys(array_column($actions, 'challenge'), 'PIN'));
-        if ($device['mode'] != 'folder' && count($actions) > 0 && $pinCount == count($actions)) {
+        if (!self::$_withProtected && $device['mode'] != 'folder' && count($actions) > 0 && $pinCount == count($actions)) {
             $device['mode'] = 'readonly';
             $device['protected'] = true;
             unset($device['onAction'], $device['offAction'], $device['action'], $device['actions'], $device['rangeAction'], $device['range'], $device['panel']);
