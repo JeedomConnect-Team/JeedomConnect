@@ -1117,6 +1117,7 @@ class JeedomConnect extends eqLogic {
 		return array(
 			'widgets' => is_array($state['widgets'] ?? null) ? array_values(array_map('intval', $state['widgets'])) : array(),
 			'version' => intval($state['version'] ?? 0),
+			'cameras' => is_array($state['cameras'] ?? null) ? array_values(array_map('intval', $state['cameras'])) : array(),
 		);
 	}
 
@@ -1135,9 +1136,15 @@ class JeedomConnect extends eqLogic {
 	 */
 	public function setExternalWidgets($ids) {
 		$valid = array();
+		// the list follows the session shown by the phone: a camera already accepted may come back
+		$known = array_merge($this->getExternalState()['cameras'], $this->getExternalWidgetIds());
 		foreach (is_array($ids) ? $ids : array() as $id) {
 			if (!is_numeric($id) || intval($id) <= 0 || in_array(intval($id), $valid, true)) continue;
 			if (empty(JeedomConnectWidget::getConfiguration(intval($id), '', null))) continue;
+			if (!$this->canPlaceWidgets(array(array('id' => intval($id))), $known)) {
+				JCLog::warning('Widget ' . intval($id) . ' refused to ' . $this->getName() . ': camera that only an administrator can add');
+				continue;
+			}
 			$valid[] = intval($id);
 			if (count($valid) >= self::MAX_EXTERNAL_WIDGETS) break;
 		}
@@ -1150,7 +1157,10 @@ class JeedomConnect extends eqLogic {
 	private function saveExternalWidgets($ids) {
 		$version = $this->getNextConfigVersion();
 		JCLog::debug('External widgets of ' . $this->getName() . ' : ' . json_encode($ids) . ' -- version ' . $version);
-		$this->setConfiguration('jcExternal', array('widgets' => $ids, 'version' => $version));
+		$cameras = array_filter(array_unique(array_merge($this->getExternalState()['cameras'], $this->getExternalWidgetIds(), $ids)), function ($id) {
+			return self::isCamera(JeedomConnectWidget::getConfiguration($id, '', null));
+		});
+		$this->setConfiguration('jcExternal', array('widgets' => $ids, 'version' => $version, 'cameras' => array_values($cameras)));
 		$this->save(true);
 		cache::delete('jcExternal' . $this->getConfiguration('apiKey'));
 	}
@@ -1766,6 +1776,81 @@ class JeedomConnect extends eqLogic {
 			if ($included) return true;
 		}
 		return false;
+	}
+
+	/*
+	 * Cameras: a user who isn't an administrator only reaches those of the equipment. The others are not in the
+	 * widgets sent to the app, can't be opened, nor placed by the user: an administrator adds them to the equipment.
+	 */
+	public static $_cameraTypes = array('camera', 'frigate');
+
+	public static function isCamera($conf) {
+		return is_array($conf) && in_array($conf['type'] ?? '', self::$_cameraTypes, true);
+	}
+
+	/** @return array<string, bool> widgets of every session and those shown in another Jeedom, as keys */
+	private function getPlacedWidgetIds() {
+		$configs = array();
+		$this->forEachSession(function ($eqLogic) use (&$configs) {
+			$configs[] = $eqLogic->getGeneratedConfigFile();
+		});
+		if (count($this->getExternalWidgetIds()) > 0) $configs[] = $this->getExternalConfig();
+		$ids = array();
+		foreach ($configs as $config) {
+			foreach ($config['payload']['widgets'] ?? array() as $widget) {
+				if (isset($widget['id'])) $ids[strval($widget['id'])] = true;
+			}
+		}
+		return $ids;
+	}
+
+	public function canUseCamera($widgetId) {
+		if ($this->isAppAdmin()) return true;
+		return is_scalar($widgetId) && isset($this->getPlacedWidgetIds()[strval($widgetId)]);
+	}
+
+	/**
+	 * Widgets as JeedomConnectWidget::getWidgets gives them, without the cameras out of reach of the user
+	 * @param array $widgets
+	 * @return array
+	 */
+	public function withoutOtherCameras($widgets) {
+		if ($this->isAppAdmin()) return $widgets;
+		$placed = $this->getPlacedWidgetIds();
+		return array_values(array_filter($widgets, function ($widget) use ($placed) {
+			return !self::isCamera($widget) || isset($placed[strval($widget['id'] ?? '')]);
+		}));
+	}
+
+	/**
+	 * Can the user place these widgets? Not when one of them is, or holds (group, summary, linked widgets), a
+	 * camera out of reach.
+	 * @param array $entries {id, widgets?, moreWidgets?} each
+	 * @param array $known ids of cameras allowed besides those of the equipment
+	 */
+	public function canPlaceWidgets($entries, $known = array()) {
+		if ($this->isAppAdmin()) return true;
+		$allowed = $this->getPlacedWidgetIds() + array_fill_keys(array_map('strval', $known), true);
+		$seen = array();
+		$toCheck = is_array($entries) ? array_values($entries) : array();
+		while (count($toCheck) > 0) {
+			$entry = array_pop($toCheck);
+			if (!is_array($entry)) continue;
+			$holders = array($entry);
+			$id = $entry['id'] ?? null;
+			if (is_scalar($id) && !isset($seen[strval($id)])) {
+				$seen[strval($id)] = true;
+				$conf = JeedomConnectWidget::getConfiguration($id, '', null);
+				if (self::isCamera($conf) && !isset($allowed[strval($id)])) return false;
+				if (is_array($conf)) $holders[] = $conf;
+			}
+			foreach ($holders as $holder) {
+				foreach (array('widgets', 'moreWidgets') as $key) {
+					if (is_array($holder[$key] ?? null)) array_push($toCheck, ...array_values($holder[$key]));
+				}
+			}
+		}
+		return true;
 	}
 
 	public static function getWidgetCountByEq($widgetId) {

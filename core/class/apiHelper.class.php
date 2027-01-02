@@ -38,6 +38,32 @@ class apiHelper {
     'SET_TURN_MODE', 'START_MANAGED_TRIAL', 'SET_CLOUDFLARE_TURN_CONFIG', 'RESTART_GO2RTC'
   );
 
+  /** A camera of the equipment only, except for the administrators (JeedomConnect::canUseCamera) */
+  private static $_cameraMethods = array(
+    'CAMERA_STREAM_OPEN', 'FRIGATE_EVENTS', 'FRIGATE_DELETE_EVENT', 'FRIGATE_SET_RETAIN', 'FRIGATE_MANUAL_RECORD'
+  );
+
+  /**
+   * What the app wants to place in the equipment (SET_EXTERNAL_WIDGETS checks its list by itself)
+   * @return array entries {id, widgets?, moreWidgets?}
+   */
+  private static function getPlacedWidgets($method, $param) {
+    if ($method == 'ADD_WIDGETS') $entries = $param['widgets'] ?? array();
+    elseif ($method == 'SET_PAGE_DATA') $entries = $param['rootData'] ?? array();
+    elseif ($method == 'SET_CUSTOM_WIDGETS') $entries = $param['customWidgetList'] ?? array();
+    else return array();
+    $placed = array();
+    foreach (is_array($entries) ? $entries : array() as $entry) {
+      if (!is_array($entry)) continue;
+      // entry taken out of its page; group of a page (its id is not a widget's)
+      if ($method == 'SET_PAGE_DATA' && (($entry['index'] ?? 0) < 0 || !isset($entry['widgetId']))) continue;
+      // the customization of a widget placed already: only what it links to is new
+      if ($method == 'SET_CUSTOM_WIDGETS') $entry = array('moreWidgets' => $entry['moreWidgets'] ?? null);
+      $placed[] = $entry;
+    }
+    return $placed;
+  }
+
   /**
    * Dispatch API call
    * @param string $type 'API' | 'WS'
@@ -72,6 +98,15 @@ class apiHelper {
 
       if (in_array($method, self::$_adminMethods, true) && !(is_object($eqLogic) && $eqLogic->isAppAdmin())) {
         return self::raiseException(__('Action réservée aux administrateurs', __FILE__));
+      }
+
+      if (in_array($method, self::$_cameraMethods, true) && !(is_object($eqLogic) && $eqLogic->canUseCamera($param['widgetId'] ?? null))) {
+        return self::raiseException(__('Cette caméra ne fait pas partie de cet équipement', __FILE__));
+      }
+
+      $placed = self::getPlacedWidgets($method, $param);
+      if (count($placed) > 0 && !(is_object($eqLogic) && $eqLogic->canPlaceWidgets($placed))) {
+        return self::raiseException(__('Seul un administrateur peut ajouter une caméra à cet équipement', __FILE__));
       }
 
       switch ($method) {
@@ -258,7 +293,7 @@ class apiHelper {
           break;
 
         case 'GET_WIDGET_DATA':
-          $result = self::getWidgetData();
+          $result = self::getWidgetData($eqLogic);
           return $result;
           break;
 
@@ -1747,11 +1782,11 @@ class apiHelper {
 
 
   //WIDGET DATA
-  private static function getWidgetData() {
+  private static function getWidgetData($eqLogic) {
     $result = array(
       'type' => 'SET_WIDGET_DATA',
       'payload' => array(
-        'widgets' => JeedomConnectWidget::getWidgets()
+        'widgets' => $eqLogic->withoutOtherCameras(JeedomConnectWidget::getWidgets())
       )
     );
 

@@ -29,6 +29,12 @@ if (!is_object($eqLogic)) {
 	throw new Exception(__("Can't find eqLogic", __FILE__), -32699);
 }
 
+if (!$eqLogic->canUseCamera(init('id'))) {
+	JCLog::warning('Media refused to ' . $eqLogic->getName() . ': camera ' . json_encode(init('id')) . ' is not in this equipment');
+	header('HTTP/1.1 403 Forbidden');
+	exit();
+}
+
 ob_clean();
 
 // Modelé sur snapshot.php (même convention de nom "id" pour le widget) -
