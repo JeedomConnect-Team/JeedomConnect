@@ -119,10 +119,11 @@ class JeedomConnectCar {
 
         $cmdIds = array();
         foreach ($displayed['ids'] as $id) {
-            $cmdIds = array_merge($cmdIds, self::getCarInfoCmdIds($widgets[$id]), self::getIconCmdIds($widgets[$id]));
+            $cmdIds = array_merge($cmdIds, self::getWatchedCmdIds($widgets[$id], $displayed['conditions'][$id]));
         }
         $cmdIds = array_unique(array_filter($cmdIds, 'strlen'));
         $cmdData = JeedomConnectUtils::getCmdValues($cmdIds)['data'];
+        $displayed['ids'] = self::withoutHidden($displayed, $favorites, $cmdData);
 
         // folders (widget groups, summaries) last: they count and drive their members
         $built = array();
@@ -175,14 +176,16 @@ class JeedomConnectCar {
     /**
      * Widgets the car displays: the favorites, then the members of the favorite folders (2 levels:
      * a summary holding a group of lights), in that order.
-     * @return array ids, widgets (id => widget), members (folder id => member ids)
+     * Those hidden by their condition are still there (see withoutHidden): their commands have to be followed.
+     * @return array ids, widgets (id => widget), members (folder id => member ids), conditions (id => visibility condition)
      */
     private static function getDisplayed($eqLogic) {
         $widgets = array();
         foreach (self::getWidgets($eqLogic) as $widget) {
             $widgets[strval($widget['id'])] = $widget;
         }
-        $allWidgets = $eqLogic->getGeneratedConfigFile(false, '')['payload']['widgets'] ?? array();
+        $payload = $eqLogic->getGeneratedConfigFile(false, '')['payload'] ?? array();
+        $allWidgets = $payload['widgets'] ?? array();
 
         $ids = array();
         $members = array();
@@ -196,7 +199,53 @@ class JeedomConnectCar {
             foreach ($members[$id] as $memberId) $add($memberId, $depth + 1);
         };
         foreach (self::getFavorites($eqLogic) as $id) $add($id, 0);
-        return array('ids' => $ids, 'widgets' => $widgets, 'members' => $members);
+
+        // same rule as the app: the condition of the equipment's customization wins over the widget's own
+        $conditions = array();
+        foreach ($ids as $id) {
+            $custom = $payload['customData']['widgets'][$widgets[$id]['widgetId'] ?? ''] ?? null;
+            $condition = is_array($custom) ? trim(strval($custom['visibilityCond'] ?? '')) : '';
+            $conditions[$id] = $condition !== '' ? $condition : trim(strval($widgets[$id]['visibilityCond'] ?? ''));
+        }
+        return array('ids' => $ids, 'widgets' => $widgets, 'members' => $members, 'conditions' => $conditions);
+    }
+
+    /** ids of getDisplayed without the widgets hidden by their condition, nor what was only reachable from them */
+    private static function withoutHidden($displayed, $favorites, $cmdData) {
+        $shown = array();
+        $show = function ($id) use (&$show, &$shown, $displayed, $cmdData) {
+            if (isset($shown[$id]) || !isset($displayed['conditions'][$id])) return;
+            if (!self::isShown($displayed['conditions'][$id], $cmdData)) return;
+            $shown[$id] = true;
+            foreach ($displayed['members'][$id] ?? array() as $memberId) $show($memberId);
+        };
+        foreach ($favorites as $id) $show($id);
+        return array_values(array_filter($displayed['ids'], function ($id) use ($shown) {
+            return isset($shown[$id]);
+        }));
+    }
+
+    /**
+     * "Visible sous condition" of a widget, as the app evaluates it: no variable = always shown, raw values
+     * ("Inverser" doesn't count). Jeedom's evaluate() knows less than the app's JavaScript: a condition it can't
+     * read, or on a command of another Jeedom (#source:id#), leaves the widget shown.
+     */
+    private static function isShown($condition, $cmdData) {
+        if (!preg_match('/#.*?#/', $condition) || preg_match('/#[^#]*:\d+#/', $condition)) return true;
+        // #auto# ("Visibilité Widget" command: 'enable' == #auto#) and other names: an empty text
+        $condition = preg_replace_callback('/#([^#]*)#/', function ($match) {
+            return ctype_digit($match[1]) ? $match[0] : '""';
+        }, $condition);
+        $expression = self::fillCondition($condition, $cmdData);
+        // command without value, or removed
+        if ($expression === null) return false;
+        try {
+            $result = evaluate($expression);
+        } catch (Throwable $e) {
+            return true;
+        }
+        // evaluate() gives the text back when it can't read it
+        return $result === true || $result === $expression;
     }
 
     /** same rule as the app (getWidgetData): enabled widgets placed in the group, or listed by it */
@@ -212,6 +261,12 @@ class JeedomConnectCar {
             }
         }
         return $res;
+    }
+
+    /** every command what the car shows of a widget depends on, its visibility condition included */
+    private static function getWatchedCmdIds($widget, $condition) {
+        preg_match_all('/#(\d+)#/', $condition, $matches);
+        return array_merge(self::getCarInfoCmdIds($widget), self::getIconCmdIds($widget), $matches[1]);
     }
 
     /** every info cmd of the widget (statusInfo, setpointInfo, playInfo...) + those of its name */
@@ -296,7 +351,7 @@ class JeedomConnectCar {
         $cmdIds = array();
         foreach ($displayed['ids'] as $id) {
             $widget = $displayed['widgets'][$id];
-            $cmdIds = array_merge($cmdIds, self::getCarInfoCmdIds($widget), self::getIconCmdIds($widget));
+            $cmdIds = array_merge($cmdIds, self::getWatchedCmdIds($widget, $displayed['conditions'][$id]));
         }
         return array_map('strval', array_unique(array_filter($cmdIds, 'strlen')));
     }
@@ -1425,17 +1480,27 @@ class JeedomConnectCar {
     private static function evaluateIconCondition($condition, $widget, $cmdData) {
         $valueId = self::getValueCmdId($widget);
         if ($valueId != null) $condition = str_replace('#value#', '#' . $valueId . '#', $condition);
-        $condition = preg_replace_callback('/#([^#]*)#/', function ($match) use ($cmdData) {
-            if (!array_key_exists($match[1], $cmdData)) return $match[0];
-            $value = $cmdData[$match[1]];
-            return is_numeric($value) ? $value : '"' . str_replace('"', '\"', strval($value)) . '"';
-        }, trim($condition));
-        if (strpos($condition, '#') !== false) return false;
+        $condition = self::fillCondition($condition, $cmdData);
+        if ($condition === null) return false;
         try {
             return evaluate($condition);
         } catch (Throwable $e) {
             return false;
         }
+    }
+
+    /** the condition with the values of its #id# (texts between quotes), null when one of them is unknown */
+    private static function fillCondition($condition, $cmdData) {
+        $unknown = false;
+        $condition = preg_replace_callback('/#([^#]*)#/', function ($match) use ($cmdData, &$unknown) {
+            if (!array_key_exists($match[1], $cmdData)) {
+                $unknown = true;
+                return $match[0];
+            }
+            $value = $cmdData[$match[1]];
+            return is_numeric($value) ? $value : '"' . str_replace('"', '\"', strval($value)) . '"';
+        }, trim($condition));
+        return $unknown ? null : $condition;
     }
 
     private static function getValueCmdId($widget) {
