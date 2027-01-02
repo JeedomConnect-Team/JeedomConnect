@@ -248,12 +248,14 @@ if __name__ == '__main__':
 
     GO2RTC_PORT = args.go2rtcport
 
+    # avant le fichier pid : le plugin s'adresse au pont dès qu'il le voit
+    server = ThreadingHTTPServer(('127.0.0.1', args.port), Handler)
+
     with open(args.pid, 'w') as f:
         f.write(str(os.getpid()))
 
     threading.Thread(target=reaper_loop, daemon=True).start()
 
-    server = ThreadingHTTPServer(('127.0.0.1', args.port), Handler)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

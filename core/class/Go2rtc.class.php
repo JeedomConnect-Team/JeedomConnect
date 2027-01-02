@@ -1394,6 +1394,16 @@ class Go2rtc {
 	 */
 	private static function ensureBridgeStarted() {
 		self::ensureStarted();
+		if (self::bridgeInfo()['state'] == 'ok' && !self::isBridgeStale()) {
+			return;
+		}
+		// Deux caméras ouvertes au même instant (une page qui en affiche
+		// plusieurs) : chacune lançait le pont et arrêtait celui de l'autre,
+		// aucune des deux ne s'ouvrait. La seconde attend, puis le trouve prêt.
+		$lock = new JeedomConnectLock('Go2rtc_ensureBridgeStarted');
+		if (!$lock->Lock()) {
+			throw new Exception(__("Impossible de démarrer le pont WebRTC", __FILE__));
+		}
 		if (self::bridgeInfo()['state'] == 'ok' && self::isBridgeStale()) {
 			JCLog::info('webrtc bridge: script modifié depuis le dernier démarrage - redémarrage');
 			self::stopBridge();
